@@ -20,7 +20,7 @@
    private virtual environment, binding to `0.0.0.0:8765` by default.
 2. Pywebview opens the loopback URL in a native 1600 × 1000 window; browser
    clients on the trusted LAN can use the same server.
-3. User stores latitude, longitude, timezone, and the seasonal appearance preference in the local config file.
+3. The local config file stores coordinates, timezone, seasonal appearance, and the language mode.
 4. The web app requests `/api/calendar?month=YYYY-MM`.
 5. The app serves a matching same-day calendar/astral cache entry when one exists.
 6. On a cache miss, the library produces the requested month or range payload and the app stores it on disk.
@@ -34,6 +34,19 @@ Runtime is local-first after setup. Internet access is needed to install Python
 dependencies and, on a fresh machine, to download Skyfield's `de421.bsp`
 ephemeris unless it is already cached or supplied with `BIODYNAMIC_SKYFIELD_DIR`.
 Astral runs locally once installed.
+
+## Display localization
+
+The dashboard and report resolve a catalog language and formatting locale from
+the viewer’s `Accept-Language` header in System mode. English mode selects
+`en-US` for both. The HTML supplies the catalog to Jinja and JavaScript, and
+the browser formats Gregorian dates, times, and numbers using `Intl`.
+Timestamps use the calendar’s configured timezone.
+
+The daily summary API returns English text and structured source messages.
+Both come from the same locale-independent cached calculation. The browser
+translates the structured messages at display time, including in reports.
+Catalogs live under `static/locales/` and ship with the static assets.
 
 ## Storage
 

@@ -253,7 +253,14 @@ def test_hint_lines_use_cannabis_immature_mature_harvest_stages():
 
 
 def test_template_includes_sun_moon_position_overlay():
-    template = Path("templates/index.html").read_text(encoding="utf-8")
+    from jinja2 import Environment, FileSystemLoader
+    from biodynamic_calendar_app.localization import DisplayLocale
+
+    environment = Environment(loader=FileSystemLoader("templates"), autoescape=True)
+    template = environment.get_template("index.html").render(
+        display=DisplayLocale(), app_version="test", language_mode="system",
+        plantings=[], custom_themes=[], theme_palettes=[],
+    )
     javascript = Path("static/app.js").read_text(encoding="utf-8")
     report_javascript = Path("static/print_report.js").read_text(encoding="utf-8")
     stylesheet = Path("static/app.css").read_text(encoding="utf-8")
@@ -298,7 +305,7 @@ def test_template_includes_sun_moon_position_overlay():
     assert "drawTimeLabel(astro.sunrise" not in template
     assert "bezierCurveTo" in javascript
     assert 'class="settings-modal-footer"' not in template
-    assert 'class="settings-version">{{ app_version }}</span>' in template
+    assert 'class="settings-version">test</span>' in template
     assert 'class="title-version"' not in template
     assert 'id="headerLocation"' not in template
     assert ".bio-day.out .day-number" in stylesheet
@@ -315,7 +322,7 @@ def test_template_includes_sun_moon_position_overlay():
     assert 'class="calendar-legend"' in template
     assert 'class="calendar-legend range-legend" aria-label="Twelve-month calendar legend"' in template
     assert 'class="hero-calendar-mark"' in template
-    assert '/static/bd-calendar-icon-512.png?v={{ app_version }}' in template
+    assert '/static/bd-calendar-icon-512.png?v=test' in template
     assert '<symbol id="legend-icon-root"' in template
     assert '<symbol id="legend-icon-fruit"' in template
     assert '<circle cx="11.5" cy="21" r="2.1"/>' in template
@@ -349,7 +356,8 @@ def test_template_includes_sun_moon_position_overlay():
     assert 'data-settings-pane="location"' in template
     assert 'data-settings-pane="appearance"' in template
     assert 'value="auto"' in template
-    assert "('winter','Winter'" in template
+    assert 'value="winter"' in template
+    assert "<strong>Winter</strong>" in template
     assert ".settings-gear" in stylesheet
     assert "font-size: 1.8em;" in stylesheet
     assert "/api/appearance" in javascript
@@ -375,7 +383,7 @@ def test_template_includes_sun_moon_position_overlay():
     assert "function immediatePrintHints(payload)" in javascript
     assert "window.localStorage.setItem(key" in javascript
     assert "printButton.href = `/report?key=${encodeURIComponent(key)}`;" in javascript
-    assert "BD Hints for ${esc(selectedMonth)}" in javascript
+    assert 't("BD Hints for {month}", { month: selectedMonth })' in javascript
     assert "Plantings" in template
     assert "All Saved Plantings" in javascript
     assert "class=\"planting-scroll\"" in javascript
@@ -458,8 +466,8 @@ def test_calendar_daily_summary_and_range_api_stay_backward_compatible(monkeypat
     )
     monkeypatch.setattr(
         app_module,
-        "get_daily_summary",
-        lambda summary_date, *, config, crop_stage=None, plantings=None: "Biodynamic Hints\nSuggestion: test",
+        "_daily_summary_sections",
+        lambda summary_date, *, config, crop_stage=None, plantings=None: [["Biodynamic Hints", "Suggestion: test"]],
     )
 
     client = TestClient(app_module.create_app())

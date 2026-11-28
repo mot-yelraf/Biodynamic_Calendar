@@ -11,10 +11,11 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from importlib import metadata
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -24,9 +25,11 @@ from biodynamic_calendar import (
     BiodynamicConfig,
     get_astro_payload,
     get_biodynamic_calendar_range,
-    get_daily_summary,
     get_biodynamic_payload,
 )
+from biodynamic_calendar.core import _daily_summary_sections
+from biodynamic_calendar.summary_messages import render_summary
+
 from .app_icons import apple_touch_icon_png
 from .config_store import (
     APPEARANCE_THEMES,
@@ -36,6 +39,7 @@ from .config_store import (
     StorageError,
     create_store,
 )
+from .localization import resolve_display_locale
 from .sun_info import selected_day_sun
 from .theme_manager import MAX_UPLOAD_BYTES, ThemeManager, ThemeValidationError
 
@@ -61,6 +65,12 @@ class AppearanceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     theme: str = Field(default="auto", max_length=80)
+
+
+class LanguageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    language_mode: Literal["system", "english"]
 
 
 class NoteRequest(BaseModel):
@@ -223,7 +233,7 @@ def _daily_summary_cache_key(
         "crop_stage": str(crop_stage or ""),
         "plantings": plantings,
     }
-    return f"daily-summary:v2:{summary_date.isoformat()}:{_cache_digest(inputs)}"
+    return f"daily-summary:v3:{summary_date.isoformat()}:{_cache_digest(inputs)}"
 
 
 def _cached_calendar_payload(
@@ -475,8 +485,14 @@ def create_app(
     async def api_health():
         return JSONResponse({"ok": True, "store": app_store.__class__.__name__})
 
+    def language_mode() -> str:
+        loader = getattr(app_store, "load_language_mode", None)
+        return loader() if callable(loader) else "system"
+
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request):
+        mode = language_mode()
+        display = resolve_display_locale(mode, request.headers.get("accept-language", ""))
         config = app_store.load()
         appearance_theme = _appearance_theme(active_theme_manager, app_store)
         try:
@@ -494,6 +510,8 @@ def create_app(
             request,
             "index.html",
             {
+                "display": display,
+                "language_mode": mode,
                 "config": config,
                 "notes": app_store.load_notes(),
                 "plantings": _load_plantings(app_store),
@@ -506,14 +524,17 @@ def create_app(
                 "custom_themes": active_theme_manager.list_themes(),
                 "theme_palettes": active_theme_manager.palettes(),
             },
+            headers=display.headers(),
         )
 
     @app.get("/report", response_class=HTMLResponse)
     async def print_report(request: Request):
+        display = resolve_display_locale(language_mode(), request.headers.get("accept-language", ""))
         return templates.TemplateResponse(
             request,
             "print_report.html",
-            {"app_version": _project_version()},
+            {"app_version": _project_version(), "display": display},
+            headers=display.headers(),
         )
 
     @app.get("/api/calendar", response_class=JSONResponse)
@@ -605,23 +626,23 @@ def create_app(
             return JSONResponse({"error": "invalid_day"}, status_code=400)
         plantings = _load_plantings(app_store)
         cache_key = _daily_summary_cache_key(summary_date, crop_stage=crop_stage or "", plantings=plantings)
-        payload = await _cached_calendar_payload_async(
-            cache_key,
-            config,
-            lambda: {
+
+        def build_summary():
+            sections = _daily_summary_sections(
+                summary_date, config=config, crop_stage=crop_stage or None, plantings=plantings,
+            )
+            return {
                 "ok": True,
                 "date": summary_date.isoformat(),
                 "sun": selected_day_sun(summary_date, config),
-                "summary": str(
-                    get_daily_summary(
-                        summary_date,
-                        config=config,
-                        crop_stage=crop_stage or None,
-                        plantings=plantings,
-                    )
-                    or ""
-                ),
-            },
+                "summary": render_summary(sections),
+                "summary_sections": jsonable_encoder(sections),
+            }
+
+        payload = await _cached_calendar_payload_async(
+            cache_key,
+            config,
+            build_summary,
             summary_tasks,
             store_backend=app_store,
         )
@@ -630,6 +651,7 @@ def create_app(
                 "ok": True,
                 "date": summary_date.isoformat(),
                 "summary": str(payload.get("summary") or ""),
+                "summary_sections": payload.get("summary_sections", []),
                 "sun": payload.get("sun"),
             }
         )
@@ -669,6 +691,13 @@ def create_app(
                 "location": _location_payload(detected),
             }
         )
+
+    @app.post("/api/language", response_class=JSONResponse)
+    async def api_language(body: LanguageRequest):
+        saver = getattr(app_store, "save_language_mode", None)
+        if not callable(saver):
+            return JSONResponse({"ok": False, "error": "language_unavailable"}, status_code=503)
+        return JSONResponse({"ok": True, "language_mode": saver(body.language_mode)})
 
     @app.post("/api/appearance", response_class=JSONResponse)
     async def api_appearance(body: AppearanceRequest):

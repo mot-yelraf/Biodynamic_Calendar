@@ -200,6 +200,14 @@ Latitude, longitude, and timezone must describe the same place. An incorrect tim
 
 Automatic detection first tries IP geolocation and may fall back to compatible Sensorius settings or the system timezone city. IP-based results are approximate; verify all three fields after detection.
 
+#### Language & Region
+
+In **Settings → Location**, choose **System** or **English (US)**, then select **Save Language**. System is the default and follows the viewing browser or desktop webview. English (US) uses US English and US date, time, and number formats. The saved mode applies to the installation. In System mode, two viewers can see different languages at the same time.
+
+Biodynamic Calendar includes US English, Canadian French, and Latin American Spanish. For example, a French preference from France uses the French catalog with France’s regional formats. Other languages use English text and, when the browser supports the preferred region, its regional formats.
+
+The dashboard and monthly report use the selected formatting conventions. The configured calendar timezone determines the time of local events. Dates follow the Gregorian calendar, and planting names and notes display as entered.
+
 ### Appearance
 
 ![Appearance settings](screenshots/user-guide/settings-appearance.jpg)

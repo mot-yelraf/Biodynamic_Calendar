@@ -18,6 +18,7 @@ from astral import geocoder
 
 from biodynamic_calendar import BiodynamicConfig
 from biodynamic_calendar.core import CALCULATION_IMPLEMENTATION_VERSION
+from .localization import normalize_language_mode
 from .theme_manager import is_custom_theme_selection
 from .storage_validation import (
     MAX_NOTE_LENGTH,
@@ -609,6 +610,18 @@ class ConfigStore:
         raw = self._read_raw_config() or {}
         return _normalize_appearance_theme(raw.get("appearance_theme"))
 
+    def load_language_mode(self) -> str:
+        raw = self._read_raw_config() or {}
+        return normalize_language_mode(raw.get("language_mode"))
+
+    def save_language_mode(self, mode: object) -> str:
+        normalized = normalize_language_mode(mode)
+        with self._store_lock:
+            raw = self._read_raw_config() or {}
+            raw["language_mode"] = normalized
+            self._write_raw_config(raw)
+        return normalized
+
     def save_appearance_theme(self, theme: object) -> str:
         normalized = _normalize_appearance_theme(theme)
         with self._store_lock:
@@ -761,6 +774,8 @@ class ConfigStore:
             payload["location_provider"] = str(provider or "") if _stored_source(source) == "ip" else ""
             payload["location_error"] = str(error or "")
             payload["appearance_theme"] = _normalize_appearance_theme(previous_raw.get("appearance_theme"))
+            if "language_mode" in previous_raw:
+                payload["language_mode"] = normalize_language_mode(previous_raw["language_mode"])
             if altitude is not None:
                 payload["altitude"] = round(float(altitude), 2)
             self._write_raw_config(payload)
@@ -781,10 +796,10 @@ class ConfigStore:
                 error=detected.error,
             )
             return
-        previous_location = _raw_calendar_cache_location(self._read_raw_config())
-        previous_raw = self._read_raw_config() or {}
-        self._write_raw_config(
-            {
+        with self._store_lock:
+            previous_raw = self._read_raw_config() or {}
+            previous_location = _raw_calendar_cache_location(previous_raw)
+            payload = {
                 "latitude": "",
                 "longitude": "",
                 "timezone_name": "",
@@ -795,12 +810,14 @@ class ConfigStore:
                 "location_error": detected.error,
                 "appearance_theme": _normalize_appearance_theme(previous_raw.get("appearance_theme")),
             }
-        )
-        if previous_location is not None:
-            try:
-                self.clear_calendar_cache()
-            except StorageError:
-                LOGGER.warning("Location reset saved, but the calendar cache could not be cleared")
+            if "language_mode" in previous_raw:
+                payload["language_mode"] = normalize_language_mode(previous_raw["language_mode"])
+            self._write_raw_config(payload)
+            if previous_location is not None:
+                try:
+                    self.clear_calendar_cache()
+                except StorageError:
+                    LOGGER.warning("Location reset saved, but the calendar cache could not be cleared")
 
     def reset_location(self, *, timeout_sec: float = 3.5) -> DetectedLocation:
         detected = self.resolve_location(persist_if_auto=True, force_auto=True, timeout_sec=timeout_sec)

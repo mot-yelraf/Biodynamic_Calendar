@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ display.language }}">
+{% set t = display.translate %}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Biodynamic Calendar{% if app_version %} {{ app_version }}{% endif %}</title>
+  <title>{{ t("Biodynamic Calendar") }}{% if app_version %} {{ app_version }}{% endif %}</title>
   <link rel="icon" href="/static/bd-calendar-icon-512.png" type="image/png" sizes="512x512">
   <link rel="icon" href="/bd-calendar-favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v={{ app_version }}">
@@ -14,17 +15,17 @@
   <main class="page">
     <header class="standalone-app-header">
       <div class="header-title-group">
-        <h1><button type="button" class="dashboard-refresh-title" data-refresh-dashboard title="Refresh dashboard">Biodynamic Calendar</button></h1>
+        <h1><button type="button" class="dashboard-refresh-title" data-refresh-dashboard title="{{ t("Refresh dashboard") }}">{{ t("Biodynamic Calendar") }}</button></h1>
         <div class="header-meta">
-          <span id="headerDate">Today</span>
+          <span id="headerDate">{{ t("Today") }}</span>
         </div>
         <div class="header-meta header-actions">
-          <a id="printBtn" class="header-report" href="/report" target="_blank" rel="noopener" aria-label="Open monthly report for printing">Report <span class="print-icon" aria-hidden="true">&#128424;&#65038;</span></a>
+          <a id="printBtn" class="header-report" href="/report" target="_blank" rel="noopener" aria-label="{{ t("Open monthly report for printing") }}">{{ t("Report") }} <span class="print-icon" aria-hidden="true">&#128424;&#65038;</span></a>
           <span aria-hidden="true">&middot;</span>
-          <button type="button" class="settings-trigger" data-open-settings aria-label="Open Settings">Settings <span class="settings-gear" aria-hidden="true">&#9881;</span></button>
+          <button type="button" class="settings-trigger" data-open-settings aria-label="{{ t("Open Settings") }}">{{ t("Settings") }} <span class="settings-gear" aria-hidden="true">&#9881;</span></button>
           <span aria-hidden="true">&middot;</span>
-          <button type="button" class="scenery-trigger" data-open-scenery aria-label="View seasonal scenery">
-            Scenery
+          <button type="button" class="scenery-trigger" data-open-scenery aria-label="{{ t("View seasonal scenery") }}">
+            {{ t("Scenery") }}
             <svg class="scenery-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M3 19V5h18v14H3Zm2-2h14V7H5v10Zm1-1 3.6-4.1 2.5 2.7 2.1-2.2L18 16H6Zm8.6-5.8a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Z"/>
             </svg>
@@ -33,111 +34,111 @@
       </div>
     </header>
     <section class="hero-grid">
-      <section class="panel astro-panel moon-panel sun-moon-panel lunar-cycle-panel" id="sunMoonPositionPanel" role="button" tabindex="0" aria-label="Open 29 day Sun/Moon position and phase graphic" title="29 day Sun/Moon position and phase">
+      <section class="panel astro-panel moon-panel sun-moon-panel lunar-cycle-panel" id="sunMoonPositionPanel" role="button" tabindex="0" aria-label="{{ t("Open 29 day Sun/Moon position and phase graphic") }}" title="{{ t("29 day Sun/Moon position and phase") }}">
         <div class="lunar-cycle-head">
-          <h2>Lunar Calendar</h2>
-          <div class="moon-view-toggle" role="group" aria-label="Lunar Calendar view mode" title="Local sky view or reference Moon diagram">
-            <button type="button" class="moon-view-btn active" id="moonViewLocal" data-moon-view="local" aria-pressed="true">Local</button>
-            <button type="button" class="moon-view-btn" id="moonViewReference" data-moon-view="reference" aria-pressed="false">Ref</button>
+          <h2>{{ t("Lunar Calendar") }}</h2>
+          <div class="moon-view-toggle" role="group" aria-label="{{ t("Lunar Calendar view mode") }}" title="{{ t("Local sky view or reference Moon diagram") }}">
+            <button type="button" class="moon-view-btn active" id="moonViewLocal" data-moon-view="local" aria-pressed="true">{{ t("Local") }}</button>
+            <button type="button" class="moon-view-btn" id="moonViewReference" data-moon-view="reference" aria-pressed="false">{{ t("Ref") }}</button>
           </div>
         </div>
-        <p class="lunar-cycle-status" id="lunarCycleStatus">Observer-local phase timeline</p>
+        <p class="lunar-cycle-status" id="lunarCycleStatus">{{ t("Observer-local phase timeline") }}</p>
         <div class="lunar-cycle-arc" aria-hidden="true"></div>
-        <div class="lunar-cycle-side lunar-cycle-left" id="previousMoonPhases" aria-label="Previous four Moon phases"></div>
+        <div class="lunar-cycle-side lunar-cycle-left" id="previousMoonPhases" aria-label="{{ t("Previous four Moon phases") }}"></div>
         <div class="lunar-cycle-current">
-          <div class="lunar-cycle-eyebrow">Moon Now <span aria-hidden="true">&middot;</span> Live</div>
-          <canvas id="moonPhaseCanvas" class="moon-canvas" width="184" height="184" aria-label="Current moon phase graphic"></canvas>
+          <div class="lunar-cycle-eyebrow">{{ t("Moon Now") }} <span aria-hidden="true">&middot;</span> {{ t("Live") }}</div>
+          <canvas id="moonPhaseCanvas" class="moon-canvas" width="184" height="184" aria-label="{{ t("Current moon phase graphic") }}"></canvas>
           <div id="moonPhaseLabel" class="moon-phase-label">--</div>
-          <div class="lunar-cycle-summary"><strong id="moonLitStat">--</strong> illuminated <span aria-hidden="true">&middot;</span> lunar day <strong id="moonDayStat">--</strong></div>
-          <div id="moonOrientationStat" class="lunar-cycle-orientation">Observer-local orientation</div>
+          <div class="lunar-cycle-summary"><strong id="moonLitStat">--</strong> {{ t("illuminated") }} <span aria-hidden="true">&middot;</span> {{ t("lunar day") }} <strong id="moonDayStat">--</strong></div>
+          <div id="moonOrientationStat" class="lunar-cycle-orientation">{{ t("Observer-local orientation") }}</div>
         </div>
-        <div class="lunar-cycle-side lunar-cycle-right" id="upcomingMoonPhases" aria-label="Upcoming four Moon phases"></div>
+        <div class="lunar-cycle-side lunar-cycle-right" id="upcomingMoonPhases" aria-label="{{ t("Upcoming four Moon phases") }}"></div>
         <div class="lunar-cycle-footer">
-          <div class="lunar-event-timeline" role="img" aria-label="Sun and Moon events from sunrise to the next sunrise">
+          <div class="lunar-event-timeline" role="img" aria-label="{{ t("Sun and Moon events from sunrise to the next sunrise") }}">
             <div class="lunar-event-row lunar-event-row-moon">
-              <span class="lunar-event-row-title">Moon</span>
+              <span class="lunar-event-row-title">{{ t("Moon") }}</span>
               <div class="lunar-event-track">
-                <span class="lunar-event-marker" id="lunarMoonriseMarker"><span>Moonrise</span><strong id="moonRiseStat">--</strong></span>
-                <span class="lunar-event-marker" id="lunarMoonsetMarker"><span>Moonset</span><strong id="moonSetStat">--</strong></span>
+                <span class="lunar-event-marker" id="lunarMoonriseMarker"><span>{{ t("Moonrise") }}</span><strong id="moonRiseStat">--</strong></span>
+                <span class="lunar-event-marker" id="lunarMoonsetMarker"><span>{{ t("Moonset") }}</span><strong id="moonSetStat">--</strong></span>
               </div>
             </div>
             <div class="lunar-event-row lunar-event-row-sun">
-              <span class="lunar-event-row-title">Sun</span>
+              <span class="lunar-event-row-title">{{ t("Sun") }}</span>
               <div class="lunar-event-track">
-                <span class="lunar-event-marker is-start" id="lunarSunriseMarker" style="--timeline-left:0%"><span>Sunrise</span><strong id="moonCycleSunriseStat">--</strong></span>
-                <span class="lunar-event-marker" id="lunarSunsetMarker"><span>Sunset</span><strong id="moonCycleSunsetStat">--</strong></span>
-                <span class="lunar-event-marker is-end" id="lunarNextSunriseMarker" style="--timeline-left:100%"><span>Next sunrise</span><strong id="moonCycleNextSunriseStat">--</strong></span>
+                <span class="lunar-event-marker is-start" id="lunarSunriseMarker" style="--timeline-left:0%"><span>{{ t("Sunrise") }}</span><strong id="moonCycleSunriseStat">--</strong></span>
+                <span class="lunar-event-marker" id="lunarSunsetMarker"><span>{{ t("Sunset") }}</span><strong id="moonCycleSunsetStat">--</strong></span>
+                <span class="lunar-event-marker is-end" id="lunarNextSunriseMarker" style="--timeline-left:100%"><span>{{ t("Next sunrise") }}</span><strong id="moonCycleNextSunriseStat">--</strong></span>
               </div>
             </div>
           </div>
-          <small id="lunarCycleUpdated">Updated --</small>
+          <small id="lunarCycleUpdated">{{ t("Updated --") }}</small>
         </div>
       </section>
 
-      <section class="panel astro-panel sun-panel moon-phase-panel compact-position-panel" id="moonPhasePanel" role="button" tabindex="0" aria-label="Open 29 day Sun/Moon position graphic" title="29 day Sun/Moon position">
+      <section class="panel astro-panel sun-panel moon-phase-panel compact-position-panel" id="moonPhasePanel" role="button" tabindex="0" aria-label="{{ t("Open 29 day Sun/Moon position graphic") }}" title="{{ t("29 day Sun/Moon position") }}">
         <div class="astro-head">
-          <h2>Sun/Moon Positions</h2>
+          <h2>{{ t("Sun/Moon Positions") }}</h2>
         </div>
         <div class="position-chart compact-position-chart">
-          <div class="position-axis sun-position-axis" aria-label="Sun Position event times">
-            <div class="position-axis-title">Sun Position</div>
+          <div class="position-axis sun-position-axis" aria-label="{{ t("Sun Position event times") }}">
+            <div class="position-axis-title">{{ t("Sun Position") }}</div>
             <div class="position-axis-track">
               <span class="position-event sun-position-event" id="sunPositionRiseMarker" style="--x: 25%; --tx: -50%;">
-                <span class="position-event-text"><span>Rise</span><strong id="sunriseStat">--</strong></span>
+                <span class="position-event-text"><span>{{ t("Rise") }}</span><strong id="sunriseStat">--</strong></span>
               </span>
               <span class="position-event sun-position-event" id="sunPositionNoonMarker" style="--x: 50%; --tx: -50%;">
-                <span class="position-event-text"><span>Noon</span><strong id="sunNoonStat">--</strong></span>
+                <span class="position-event-text"><span>{{ t("Noon") }}</span><strong id="sunNoonStat">--</strong></span>
               </span>
               <span class="position-event sun-position-event" id="sunPositionSetMarker" style="--x: 75%; --tx: -50%;">
-                <span class="position-event-text"><span>Set</span><strong id="sunsetStat">--</strong></span>
+                <span class="position-event-text"><span>{{ t("Set") }}</span><strong id="sunsetStat">--</strong></span>
               </span>
             </div>
           </div>
-          <canvas id="sunGraph" class="sun-graph" width="520" height="190" aria-label="24 hour Sun and Moon position graph"></canvas>
-          <div class="position-axis moon-position-axis" aria-label="Moon Position event times">
+          <canvas id="sunGraph" class="sun-graph" width="520" height="190" aria-label="{{ t("24 hour Sun and Moon position graph") }}"></canvas>
+          <div class="position-axis moon-position-axis" aria-label="{{ t("Moon Position event times") }}">
             <div class="position-axis-track">
               <span class="position-event moon-position-event" id="moonPositionRiseMarker" style="--x: 25%; --tx: -50%;">
-                <span class="position-event-text"><span>Rise</span><strong id="moonAxisRiseStat">--</strong></span>
+                <span class="position-event-text"><span>{{ t("Rise") }}</span><strong id="moonAxisRiseStat">--</strong></span>
               </span>
               <span class="position-event moon-position-event" id="moonPositionSetMarker" style="--x: 75%; --tx: -50%;">
-                <span class="position-event-text"><span>Set</span><strong id="moonAxisSetStat">--</strong></span>
+                <span class="position-event-text"><span>{{ t("Set") }}</span><strong id="moonAxisSetStat">--</strong></span>
               </span>
             </div>
-            <div class="position-axis-title">Moon Position</div>
+            <div class="position-axis-title">{{ t("Moon Position") }}</div>
           </div>
         </div>
       </section>
 
       <section class="panel astro-panel cosmic-panel moon-attributes-panel" aria-labelledby="cosmicAttributesTitle">
         <div class="astro-head cosmic-head">
-          <h2 id="cosmicAttributesTitle">Moon Attributes</h2>
+          <h2 id="cosmicAttributesTitle">{{ t("Moon Attributes") }}</h2>
         </div>
         <div id="cosmicAttributes" class="cosmic-scroll" aria-live="polite">
-          <div class="cosmic-empty">Moon attributes loading&hellip;</div>
+          <div class="cosmic-empty">{{ t("Moon attributes loading…") }}</div>
         </div>
       </section>
 
-      <button type="button" class="hero-calendar-mark" data-refresh-dashboard aria-label="Refresh dashboard" title="Refresh dashboard">
-        <img src="/static/bd-calendar-icon-512.png?v={{ app_version }}" alt="Biodynamic Calendar symbol" width="512" height="512" decoding="async" fetchpriority="high">
+      <button type="button" class="hero-calendar-mark" data-refresh-dashboard aria-label="{{ t("Refresh dashboard") }}" title="{{ t("Refresh dashboard") }}">
+        <img src="/static/bd-calendar-icon-512.png?v={{ app_version }}" alt="{{ t("Biodynamic Calendar symbol") }}" width="512" height="512" decoding="async" fetchpriority="high">
       </button>
 
       <section class="panel astro-panel cosmic-panel planetary-panel" aria-labelledby="planetaryAspectsTitle">
         <div class="astro-head cosmic-head">
-          <h2 id="planetaryAspectsTitle">Planetary Aspects</h2>
+          <h2 id="planetaryAspectsTitle">{{ t("Planetary Aspects") }}</h2>
         </div>
         <div id="planetaryAttributes" class="cosmic-scroll" aria-live="polite">
-          <div class="cosmic-empty">Planetary information loading&hellip;</div>
+          <div class="cosmic-empty">{{ t("Planetary information loading…") }}</div>
         </div>
       </section>
     </section>
 
     <section class="sun-moon-overlay" id="sunMoon29Overlay" aria-hidden="true">
-      <section class="panel sun-moon-29-card" id="sunMoon29Card" role="button" tabindex="0" aria-label="Close 29 day Sun/Moon position and phase graphic" title="Click to close">
+      <section class="panel sun-moon-29-card" id="sunMoon29Card" role="button" tabindex="0" aria-label="{{ t("Close 29 day Sun/Moon position and phase graphic") }}" title="{{ t("Click to close") }}">
         <div class="sun-moon-29-head">
-          <h2>29 Day Sun/Moon Position/Phase</h2>
+          <h2>{{ t("29 Day Sun/Moon Position/Phase") }}</h2>
           <span id="sunMoon29Meta">--</span>
         </div>
-        <canvas id="sunMoon29Canvas" width="1120" height="220" aria-label="29 day Sun and Moon position and moon phase graph"></canvas>
+        <canvas id="sunMoon29Canvas" width="1120" height="220" aria-label="{{ t("29 day Sun and Moon position and moon phase graph") }}"></canvas>
       </section>
     </section>
 
@@ -145,12 +146,12 @@
       <section class="calendar-plan">
         <section class="panel calendar-panel">
           <div class="nav">
-            <button id="prevBtn" type="button">&larr;</button>
+            <button id="prevBtn" type="button" aria-label="{{ t('Previous month') }}">&larr;</button>
             <div>
               <div id="monthLabel" class="month">--</div>
-              <div id="summaryLine" class="summary-line">Set location to load calendar.</div>
+              <div id="summaryLine" class="summary-line">{{ t("Set location to load calendar.") }}</div>
             </div>
-            <button id="nextBtn" type="button">&rarr;</button>
+            <button id="nextBtn" type="button" aria-label="{{ t('Next month') }}">&rarr;</button>
           </div>
           <svg class="legend-icon-defs" aria-hidden="true" focusable="false">
             <defs>
@@ -217,29 +218,29 @@
               </symbol>
             </defs>
           </svg>
-          <div class="calendar-legend" aria-label="Calendar legend">
-            <span><svg class="legend-plant-icon legend-root" aria-hidden="true"><use href="#legend-icon-root"></use></svg>Root</span>
-            <span><svg class="legend-plant-icon legend-leaf" aria-hidden="true"><use href="#legend-icon-leaf"></use></svg>Leaf</span>
-            <span><svg class="legend-plant-icon legend-flower" aria-hidden="true"><use href="#legend-icon-flower"></use></svg>Flower</span>
-            <span><svg class="legend-plant-icon legend-fruit" aria-hidden="true"><use href="#legend-icon-fruit"></use></svg>Fruit</span>
-            <span><svg class="legend-plant-icon legend-rest" aria-hidden="true"><use href="#legend-icon-rest"></use></svg>Rest</span>
-            <span><i class="legend-transition"></i>Transition</span>
+          <div class="calendar-legend" aria-label="{{ t("Calendar legend") }}">
+            <span><svg class="legend-plant-icon legend-root" aria-hidden="true"><use href="#legend-icon-root"></use></svg>{{ t("Root") }}</span>
+            <span><svg class="legend-plant-icon legend-leaf" aria-hidden="true"><use href="#legend-icon-leaf"></use></svg>{{ t("Leaf") }}</span>
+            <span><svg class="legend-plant-icon legend-flower" aria-hidden="true"><use href="#legend-icon-flower"></use></svg>{{ t("Flower") }}</span>
+            <span><svg class="legend-plant-icon legend-fruit" aria-hidden="true"><use href="#legend-icon-fruit"></use></svg>{{ t("Fruit") }}</span>
+            <span><svg class="legend-plant-icon legend-rest" aria-hidden="true"><use href="#legend-icon-rest"></use></svg>{{ t("Rest") }}</span>
+            <span><i class="legend-transition"></i>{{ t("Transition") }}</span>
           </div>
           <div id="calendar" class="calendar"></div>
         </section>
 
         <details class="panel range-panel">
           <summary class="range-head">
-            <h2>Twelve-Month Overview</h2>
+            <h2>{{ t("Twelve-Month Overview") }}</h2>
             <div id="rangeStatus" class="hint"></div>
           </summary>
-          <div class="calendar-legend range-legend" aria-label="Twelve-month calendar legend">
-            <span><svg class="legend-plant-icon legend-root" aria-hidden="true"><use href="#legend-icon-root"></use></svg>Root</span>
-            <span><svg class="legend-plant-icon legend-leaf" aria-hidden="true"><use href="#legend-icon-leaf"></use></svg>Leaf</span>
-            <span><svg class="legend-plant-icon legend-flower" aria-hidden="true"><use href="#legend-icon-flower"></use></svg>Flower</span>
-            <span><svg class="legend-plant-icon legend-fruit" aria-hidden="true"><use href="#legend-icon-fruit"></use></svg>Fruit</span>
-            <span><svg class="legend-plant-icon legend-rest" aria-hidden="true"><use href="#legend-icon-rest"></use></svg>Rest</span>
-            <span><i class="legend-transition"></i>Transition</span>
+          <div class="calendar-legend range-legend" aria-label="{{ t("Twelve-month calendar legend") }}">
+            <span><svg class="legend-plant-icon legend-root" aria-hidden="true"><use href="#legend-icon-root"></use></svg>{{ t("Root") }}</span>
+            <span><svg class="legend-plant-icon legend-leaf" aria-hidden="true"><use href="#legend-icon-leaf"></use></svg>{{ t("Leaf") }}</span>
+            <span><svg class="legend-plant-icon legend-flower" aria-hidden="true"><use href="#legend-icon-flower"></use></svg>{{ t("Flower") }}</span>
+            <span><svg class="legend-plant-icon legend-fruit" aria-hidden="true"><use href="#legend-icon-fruit"></use></svg>{{ t("Fruit") }}</span>
+            <span><svg class="legend-plant-icon legend-rest" aria-hidden="true"><use href="#legend-icon-rest"></use></svg>{{ t("Rest") }}</span>
+            <span><i class="legend-transition"></i>{{ t("Transition") }}</span>
           </div>
           <div id="rangeCalendar" class="range-calendar"></div>
         </details>
@@ -249,65 +250,65 @@
         <section class="panel day-inspector">
           <div class="inspector-head">
             <div>
-              <span class="eyebrow">Selected Day</span>
-              <div id="selectedDate" class="date-label">Select a day</div>
+              <span class="eyebrow">{{ t("Selected Day") }}</span>
+              <div id="selectedDate" class="date-label">{{ t("Select a day") }}</div>
             </div>
             <div class="selected-sun" aria-live="polite">
-              <div>Sunrise: <span id="selectedSunrise">--</span> / Sunset: <span id="selectedSunset">--</span></div>
-              <div>Hours of Daylight: <span id="selectedDaylight">--</span></div>
+              <div>{{ t("Sunrise:") }} <span id="selectedSunrise">--</span> {{ t("/ Sunset:") }} <span id="selectedSunset">--</span></div>
+              <div>{{ t("Hours of Daylight:") }} <span id="selectedDaylight">--</span></div>
             </div>
           </div>
           <details class="inspector-section" open>
-            <summary>Summary</summary>
+            <summary>{{ t("Summary") }}</summary>
           <div id="selectedFacts" class="selected-facts"></div>
             <div id="dailySummary" class="summary-box"></div>
           </details>
           <details class="inspector-section planting-panel">
-            <summary>Plantings</summary>
+            <summary>{{ t("Plantings") }}</summary>
           <div id="plantingStatus" class="hint" aria-live="polite"></div>
           <div id="plantingList" class="planting-list"></div>
           <details id="plantingEditor" class="planting-editor">
-            <summary>Add planting</summary>
+            <summary>{{ t("Add planting") }}</summary>
           <form id="plantingForm" class="planting-form">
             <input name="id" type="hidden">
             <div class="planting-grid">
-              <label>Plant<input name="name" type="text" placeholder="Tomato" required></label>
-              <label>Variety<input name="variety" type="text" placeholder="Brandywine"></label>
-              <label>Focus
+              <label>{{ t("Plant") }}<input name="name" type="text" placeholder="{{ t("Tomato") }}" required></label>
+              <label>{{ t("Variety") }}<input name="variety" type="text" placeholder="{{ t("Brandywine") }}"></label>
+              <label>{{ t("Focus") }}
                 <select name="plant_part">
-                  <option value="">Auto</option>
-                  <option value="Root">Root</option>
-                  <option value="Leaf">Leaf</option>
-                  <option value="Flower">Flower</option>
-                  <option value="Fruit">Fruit</option>
+                  <option value="">{{ t("Auto") }}</option>
+                  <option value="Root">{{ t("Root") }}</option>
+                  <option value="Leaf">{{ t("Leaf") }}</option>
+                  <option value="Flower">{{ t("Flower") }}</option>
+                  <option value="Fruit">{{ t("Fruit") }}</option>
                 </select>
               </label>
-              <label>Start
+              <label>{{ t("Start") }}
                 <select name="start_method">
-                  <option value="seed">Seed</option>
-                  <option value="transplant">Transplant</option>
+                  <option value="seed">{{ t("Seed") }}</option>
+                  <option value="transplant">{{ t("Transplant") }}</option>
                 </select>
               </label>
-              <label>Start Date<input name="start_date" type="date" required></label>
-              <label>Harvest<input name="expected_harvest_date" type="date"></label>
-              <label>Days to Maturity<input name="days_to_maturity" type="number" min="1" max="730" inputmode="numeric"></label>
-              <label>Location<input name="location" type="text" placeholder="Bed 2"></label>
-              <label class="wide">Plant Type<input name="plant_type" type="text" placeholder="Fruiting vegetable"></label>
-              <label class="wide">Attributes<textarea name="attributes" rows="2" placeholder="Spacing, succession, hardening, trellis, harvest window..."></textarea></label>
+              <label>{{ t("Start Date") }}<input name="start_date" type="date" required></label>
+              <label>{{ t("Harvest") }}<input name="expected_harvest_date" type="date"></label>
+              <label>{{ t("Days to Maturity") }}<input name="days_to_maturity" type="number" min="1" max="730" inputmode="numeric"></label>
+              <label>{{ t("Location") }}<input name="location" type="text" placeholder="{{ t("Bed 2") }}"></label>
+              <label class="wide">{{ t("Plant Type") }}<input name="plant_type" type="text" placeholder="{{ t("Fruiting vegetable") }}"></label>
+              <label class="wide">{{ t("Attributes") }}<textarea name="attributes" rows="2" placeholder="{{ t("Spacing, succession, hardening, trellis, harvest window...") }}"></textarea></label>
             </div>
             <div class="planting-actions">
-              <button id="savePlantingBtn" type="submit">Save Planting</button>
-              <button id="clearPlantingBtn" type="button" class="secondary-btn">Clear</button>
+              <button id="savePlantingBtn" type="submit">{{ t("Save Planting") }}</button>
+              <button id="clearPlantingBtn" type="button" class="secondary-btn">{{ t("Clear") }}</button>
             </div>
           </form>
           </details>
           </details>
           <details class="inspector-section">
-            <summary>Note</summary>
+            <summary>{{ t("Note") }}</summary>
           <div id="selectedMeta" class="date-label"></div>
-          <textarea id="noteInput" class="note-box" placeholder="Add a note for the selected biodynamic day..."></textarea>
+          <textarea id="noteInput" class="note-box" placeholder="{{ t("Add a note for the selected biodynamic day...") }}"></textarea>
           <div class="note-actions">
-            <button id="saveNoteBtn" type="button">Save Note</button>
+            <button id="saveNoteBtn" type="button">{{ t("Save Note") }}</button>
           </div>
           </details>
         </section>
@@ -319,47 +320,56 @@
   <dialog class="settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
     <div class="settings-shell">
       <header class="settings-modal-header">
-        <div><div class="settings-eyebrow"><span>Biodynamic Calendar</span>{% if app_version %}<span class="settings-version">{{ app_version }}</span>{% endif %}</div><h2 id="settingsTitle">Settings</h2></div>
-        <button class="settings-close" type="button" data-close-settings aria-label="Close Settings">&times;</button>
+        <div><div class="settings-eyebrow"><span>{{ t("Biodynamic Calendar") }}</span>{% if app_version %}<span class="settings-version">{{ app_version }}</span>{% endif %}</div><h2 id="settingsTitle">{{ t("Settings") }}</h2></div>
+        <button class="settings-close" type="button" data-close-settings aria-label="{{ t("Close Settings") }}">&times;</button>
       </header>
       <div class="settings-layout">
         <aside class="settings-menu">
-          <nav class="settings-tabs" aria-label="Settings sections" role="tablist" aria-orientation="vertical">
-            <button type="button" class="settings-tab is-active" data-settings-pane="location" role="tab" aria-selected="true">Location</button>
-            <button type="button" class="settings-tab" data-settings-pane="appearance" role="tab" aria-selected="false">Appearance</button>
+          <nav class="settings-tabs" aria-label="{{ t("Settings sections") }}" role="tablist" aria-orientation="vertical">
+            <button type="button" class="settings-tab is-active" data-settings-pane="location" role="tab" aria-selected="true">{{ t("Location") }}</button>
+            <button type="button" class="settings-tab" data-settings-pane="appearance" role="tab" aria-selected="false">{{ t("Appearance") }}</button>
           </nav>
-          <p id="status" class="settings-status" aria-live="polite">Save changes within each section.</p>
+          <p id="status" class="settings-status" aria-live="polite">{{ t("Save changes within each section.") }}</p>
           <img class="settings-studio-logo" src="/static/peace-hill-studios-512.png" alt="Peace Hill Studios" width="512" height="512">
         </aside>
         <div class="settings-content">
           <section class="settings-pane is-active" data-pane="location">
-            <div class="settings-pane-heading"><span>01</span><div><h3>Place &amp; coordinates</h3><p>Set the location used for local astronomy and biodynamic times.</p></div></div>
+            <div class="settings-pane-heading"><span>01</span><div><h3>{{ t("Place & coordinates") }}</h3><p>{{ t("Set the location used for local astronomy and biodynamic times.") }}</p></div></div>
             <form id="configForm" class="settings-form">
               <div class="settings-field-grid">
-                <label>Latitude<input name="latitude" type="number" min="-90" max="90" step="0.00001" value="{{ '%.5f'|format(config.latitude) if config else '' }}" required></label>
-                <label>Longitude<input name="longitude" type="number" min="-180" max="180" step="0.00001" value="{{ '%.5f'|format(config.longitude) if config else '' }}" required></label>
-                <label class="wide">Timezone<input name="timezone_name" type="text" value="{{ config.timezone_name if config else '' }}" placeholder="America/Denver" required></label>
+                <label>{{ t("Latitude") }}<input name="latitude" type="number" min="-90" max="90" step="0.00001" value="{{ '%.5f'|format(config.latitude) if config else '' }}" required></label>
+                <label>{{ t("Longitude") }}<input name="longitude" type="number" min="-180" max="180" step="0.00001" value="{{ '%.5f'|format(config.longitude) if config else '' }}" required></label>
+                <label class="wide">{{ t("Timezone") }}<input name="timezone_name" type="text" value="{{ config.timezone_name if config else '' }}" placeholder="America/Denver" required></label>
               </div>
               <div class="settings-pane-actions">
-                <button type="button" id="resetLocationBtn" class="secondary-btn"><span class="button-label">Detect Location</span><span class="button-spinner" aria-hidden="true"></span></button>
-                <button type="submit" id="saveLocationBtn"><span class="button-label">Save Location</span><span class="button-spinner" aria-hidden="true"></span></button>
+                <button type="button" id="resetLocationBtn" class="secondary-btn"><span class="button-label">{{ t("Detect Location") }}</span><span class="button-spinner" aria-hidden="true"></span></button>
+                <button type="submit" id="saveLocationBtn"><span class="button-label">{{ t("Save Location") }}</span><span class="button-spinner" aria-hidden="true"></span></button>
               </div>
+            </form>
+            <form id="languageForm" class="language-region-setting" data-language-mode="{{ language_mode }}">
+              <label>{{ t("Language & Region") }}
+                <select name="language_mode">
+                  <option value="system" {% if language_mode == 'system' %}selected{% endif %}>{{ t("System") }}</option>
+                  <option value="english" {% if language_mode == 'english' %}selected{% endif %}>English (US)</option>
+                </select>
+              </label>
+              <button type="submit" class="secondary-btn">{{ t("Save Language") }}</button>
             </form>
           </section>
           <section class="settings-pane" data-pane="appearance" hidden>
-            <div class="settings-pane-heading"><span>02</span><div><h3>Seasonal valley</h3><p>Choose one season or let the scenery follow the calendar automatically.</p></div></div>
+            <div class="settings-pane-heading"><span>02</span><div><h3>{{ t("Seasonal valley") }}</h3><p>{{ t("Choose one season or let the scenery follow the calendar automatically.") }}</p></div></div>
             <form id="appearanceForm" class="appearance-form">
               <div class="theme-picker">
                 <label class="theme-option theme-option-auto">
                   <input type="radio" name="theme" value="auto" {% if appearance_theme == 'auto' %}checked{% endif %}>
                   <span class="theme-preview theme-preview-auto" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                  <span><strong>Automatic</strong><small>Changes with the current season.</small></span>
+                  <span><strong>{{ t("Automatic") }}</strong><small>{{ t("Changes with the current season.") }}</small></span>
                 </label>
                 {% for value, label, description in [('spring','Spring','Blossoms and fresh garden growth.'),('summer','Summer','Clear sky and abundant mature rows.'),('autumn','Autumn','Warm foliage and harvest-season beds.'),('winter','Winter','Snowy dormant rows beneath winter clouds.')] %}
                 <label class="theme-option theme-option-{{ value }}">
                   <input type="radio" name="theme" value="{{ value }}" {% if appearance_theme == value %}checked{% endif %}>
                   <span class="theme-preview" aria-hidden="true"></span>
-                  <span><strong>{{ label }}</strong><small>{{ description }}</small></span>
+                  <span><strong>{{ t(label) }}</strong><small>{{ t(description) }}</small></span>
                 </label>
                 {% endfor %}
               </div>
@@ -367,15 +377,15 @@
                 {% for theme in custom_themes %}
                 <section class="custom-theme-collection" data-custom-theme-id="{{ theme.id }}">
                   <div class="custom-theme-collection-head">
-                    <div><strong>{{ theme.name }}</strong><small>Added theme</small></div>
-                    <button type="button" class="custom-theme-delete secondary-btn" data-theme-id="{{ theme.id }}">Delete</button>
+                    <div><strong>{{ theme.name }}</strong><small>{{ t("Added theme") }}</small></div>
+                    <button type="button" class="custom-theme-delete secondary-btn" data-theme-id="{{ theme.id }}">{{ t("Delete") }}</button>
                   </div>
                   <div class="theme-picker">
                     {% for image in theme.images %}
                     <label class="theme-option theme-option-custom">
                       <input type="radio" name="theme" value="{{ image.selection }}" {% if appearance_theme == image.selection %}checked{% endif %}>
-                      <span class="theme-preview" style="background-image:url('{{ image.thumbnail_url }}')" aria-hidden="true"><i class="custom-theme-badge">Custom</i></span>
-                      <span><strong>{{ image.name }}</strong><small>{{ image.palette_name }}</small></span>
+                      <span class="theme-preview" style="background-image:url('{{ image.thumbnail_url }}')" aria-hidden="true"><i class="custom-theme-badge">{{ t("Custom") }}</i></span>
+                      <span><strong>{{ image.name }}</strong><small>{{ t(image.palette_name) }}</small></span>
                     </label>
                     {% endfor %}
                   </div>
@@ -383,9 +393,9 @@
                 {% endfor %}
               </div>
               <div class="settings-pane-actions">
-                <button type="button" id="openCustomThemeBtn" class="secondary-btn">Custom Theme</button>
-                <button type="button" id="previewSceneryBtn" class="secondary-btn" data-open-scenery>Preview Scenery</button>
-                <button type="submit" id="saveAppearanceBtn">Save Appearance</button>
+                <button type="button" id="openCustomThemeBtn" class="secondary-btn">{{ t("Custom Theme") }}</button>
+                <button type="button" id="previewSceneryBtn" class="secondary-btn" data-open-scenery>{{ t("Preview Scenery") }}</button>
+                <button type="submit" id="saveAppearanceBtn">{{ t("Save Appearance") }}</button>
               </div>
             </form>
           </section>
@@ -396,44 +406,45 @@
 
   <dialog id="customThemeDialog" class="custom-theme-dialog-backdrop" aria-labelledby="customThemeTitle">
     <section class="custom-theme-dialog">
-      <header class="custom-theme-dialog-header"><h2 id="customThemeTitle">Create Custom Theme</h2></header>
+      <header class="custom-theme-dialog-header"><h2 id="customThemeTitle">{{ t("Create Custom Theme") }}</h2></header>
       <div class="custom-theme-dialog-body">
         <div class="custom-theme-heading-fields">
-          <div class="custom-theme-field"><span>Theme Section</span><strong>Biodynamic Calendar</strong></div>
-          <label class="custom-theme-field" for="customThemeName"><span>Theme Name</span><input id="customThemeName" type="text" maxlength="60" placeholder="My Farm"></label>
+          <div class="custom-theme-field"><span>{{ t("Theme Section") }}</span><strong>{{ t("Biodynamic Calendar") }}</strong></div>
+          <label class="custom-theme-field" for="customThemeName"><span>{{ t("Theme Name") }}</span><input id="customThemeName" type="text" maxlength="60" placeholder="{{ t("My Farm") }}"></label>
         </div>
-        <p class="custom-theme-help">Add one to five named images. WebP, JPEG, or PNG; 16:9 recommended at 1920 × 1080; minimum 320 × 180; maximum 5 MB each. Images are center-cropped and converted to WebP. Custom themes are static; Automatic uses only the built-in seasonal themes.</p>
+        <p class="custom-theme-help">{{ t("Add one to five named images. WebP, JPEG, or PNG; 16:9 recommended at 1920 × 1080; minimum 320 × 180; maximum 5 MB each. Images are center-cropped and converted to WebP. Custom themes are static; Automatic uses only the built-in seasonal themes.") }}</p>
         <div id="customThemeImageList" class="custom-theme-image-list"></div>
         <p id="customThemeStatus" class="custom-theme-status" aria-live="polite"></p>
       </div>
       <footer class="custom-theme-dialog-actions">
-        <button type="button" class="secondary-btn" id="customThemeCancel">Cancel</button>
-        <button type="button" id="customThemeCreate">Create Theme</button>
+        <button type="button" class="secondary-btn" id="customThemeCancel">{{ t("Cancel") }}</button>
+        <button type="button" id="customThemeCreate">{{ t("Create Theme") }}</button>
       </footer>
     </section>
   </dialog>
 
-  <section class="scenery-view" id="sceneryView" aria-label="Seasonal scenery view" hidden>
+  <section class="scenery-view" id="sceneryView" aria-label="{{ t("Seasonal scenery view") }}" hidden>
     <div class="scenery-caption" aria-live="polite">
-      <span>Seasonal Valley</span>
-      <strong id="sceneryCaption">Current scenery</strong>
+      <span>{{ t("Seasonal Valley") }}</span>
+      <strong id="sceneryCaption">{{ t("Current scenery") }}</strong>
     </div>
-    <div class="scenery-toolbar" aria-label="Choose scenery">
-      <div class="scenery-season-options" role="group" aria-label="Preview a season">
-        <button type="button" data-scenery-theme="auto">Automatic</button>
-        <button type="button" data-scenery-theme="spring">Spring</button>
-        <button type="button" data-scenery-theme="summer">Summer</button>
-        <button type="button" data-scenery-theme="autumn">Autumn</button>
-        <button type="button" data-scenery-theme="winter">Winter</button>
+    <div class="scenery-toolbar" aria-label="{{ t("Choose scenery") }}">
+      <div class="scenery-season-options" role="group" aria-label="{{ t("Preview a season") }}">
+        <button type="button" data-scenery-theme="auto">{{ t("Automatic") }}</button>
+        <button type="button" data-scenery-theme="spring">{{ t("Spring") }}</button>
+        <button type="button" data-scenery-theme="summer">{{ t("Summer") }}</button>
+        <button type="button" data-scenery-theme="autumn">{{ t("Autumn") }}</button>
+        <button type="button" data-scenery-theme="winter">{{ t("Winter") }}</button>
       </div>
-      <button type="button" class="scenery-return" id="closeSceneryBtn">Return to Calendar</button>
+      <button type="button" class="scenery-return" id="closeSceneryBtn">{{ t("Return to Calendar") }}</button>
     </div>
-    <span class="scenery-dismiss-hint" aria-hidden="true">Click the scenery or press Esc to return</span>
+    <span class="scenery-dismiss-hint" aria-hidden="true">{{ t("Click the scenery or press Esc to return") }}</span>
   </section>
 
   <script id="bd-calendar-bootstrap" type="application/json">{{ plantings|tojson }}</script>
   <script id="custom-themes-data" type="application/json">{{ custom_themes|tojson }}</script>
   <script id="theme-palettes-data" type="application/json">{{ theme_palettes|tojson }}</script>
+  <script id="bd-display-locale" type="application/json">{{ display.bootstrap()|tojson }}</script>
   <script type="module" src="/static/app.js?v={{ app_version }}"></script>
 </body>
 </html>

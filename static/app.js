@@ -1,3 +1,5 @@
+import { t, dateTime, dateLabel, number, clock as formatTime, monthLabel as formatMonth, weekdayLabels } from "./localization.js";
+
 const bootstrapElement = document.getElementById("bd-calendar-bootstrap");
 const initialPlantings = JSON.parse(bootstrapElement?.textContent || "[]");
 const state = {
@@ -48,10 +50,14 @@ function dateKeyInTimezone(d, timezoneName) {
   return dateKeyFromDate(d);
 }
 
-function currentDateKey() {
+function calendarTimezone() {
   const astro = (state.payload || {}).astro || {};
   const location = (state.payload || {}).location || {};
-  return dateKeyInTimezone(new Date(), astro.tz || location.timezone_name || "");
+  return astro.tz || location.timezone_name || undefined;
+}
+
+function currentDateKey() {
+  return dateKeyInTimezone(new Date(), calendarTimezone());
 }
 
 function currentMonthKey() {
@@ -136,23 +142,8 @@ function plantPartIconMarkup(value, className = "day-part-icon") {
   return `<svg class="${className} part-${icon}" aria-hidden="true" focusable="false"><use href="#legend-icon-${icon}"></use></svg>`;
 }
 
-function formatTime(value) {
-  const m = String(value || "").match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return "--";
-  const hh = parseInt(m[1], 10);
-  const mm = m[2];
-  const suffix = hh < 12 ? "AM" : "PM";
-  return `${(hh % 12) || 12}:${mm} ${suffix}`;
-}
-
 function formatIsoDate(value) {
-  const d = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!d) return "--";
-  return new Date(`${value}T00:00:00`).toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
-function formatTimelineTime(value) {
-  return /^\d{1,2}:\d{2}$/.test(String(value || "")) ? String(value) : "--";
+  return dateLabel(value, { month: "short", day: "numeric" });
 }
 
 function positionLunarTimelineMarker(markerId, eventAt, startAt, endAt) {
@@ -174,11 +165,11 @@ function positionLunarTimelineMarker(markerId, eventAt, startAt, endAt) {
 }
 
 function updateLunarTimeline(astro) {
-  document.getElementById("moonCycleSunriseStat").textContent = formatTimelineTime(astro?.sunrise);
-  document.getElementById("moonCycleSunsetStat").textContent = formatTimelineTime(astro?.sunset);
-  document.getElementById("moonCycleNextSunriseStat").textContent = formatTimelineTime(astro?.next_sunrise);
-  document.getElementById("moonRiseStat").textContent = formatTimelineTime(astro?.timeline_moonrise);
-  document.getElementById("moonSetStat").textContent = formatTimelineTime(astro?.timeline_moonset);
+  document.getElementById("moonCycleSunriseStat").textContent = formatTime(astro?.sunrise);
+  document.getElementById("moonCycleSunsetStat").textContent = formatTime(astro?.sunset);
+  document.getElementById("moonCycleNextSunriseStat").textContent = formatTime(astro?.next_sunrise);
+  document.getElementById("moonRiseStat").textContent = formatTime(astro?.timeline_moonrise);
+  document.getElementById("moonSetStat").textContent = formatTime(astro?.timeline_moonset);
 
   const hasWindow = Boolean(astro?.timeline_start_at && astro?.timeline_end_at);
   document.getElementById("lunarSunriseMarker").classList.toggle("is-unavailable", !hasWindow);
@@ -189,8 +180,10 @@ function updateLunarTimeline(astro) {
 
   const updated = new Date(String(astro?.timestamp || ""));
   document.getElementById("lunarCycleUpdated").textContent = Number.isFinite(updated.getTime())
-    ? `Updated ${String(updated.getUTCHours()).padStart(2, "0")}:${String(updated.getUTCMinutes()).padStart(2, "0")} UTC`
-    : "Updated --";
+    ? t("Updated {time}", { time: dateTime(updated, {
+      hour: "numeric", minute: "2-digit", timeZone: astro.tz || "UTC", timeZoneName: "short",
+    }) })
+    : t("Updated --");
 }
 
 function sunGraphAxisPercent(minute) {
@@ -215,8 +208,8 @@ function setPositionEvent(markerId, statId, value, fallbackMinute) {
   marker.style.setProperty("--x", `${axisPct.toFixed(2)}%`);
   marker.style.setProperty("--tx", axisPct < 9 ? "0%" : (axisPct > 91 ? "-100%" : "-50%"));
   marker.classList.toggle("is-unavailable", !hasTime);
-  const label = marker.querySelector(".position-event-text > span")?.textContent || "Event";
-  marker.setAttribute("aria-label", `${label} ${hasTime && stat ? stat.textContent : "unavailable"}`);
+  const label = marker.querySelector(".position-event-text > span")?.textContent || t("Event");
+  marker.setAttribute("aria-label", `${label} ${hasTime && stat ? stat.textContent : t("unavailable")}`);
 }
 
 function updateSunMoonPositionTimes(astro) {
@@ -240,7 +233,7 @@ function esc(value) {
 }
 
 function loadingMarkup(label) {
-  return `<span class="loading-inline" role="status" aria-live="polite" aria-label="${esc(label)}"><span class="loading-spinner" aria-hidden="true"></span></span>`;
+  return `<span class="loading-inline" role="status" aria-live="polite" aria-label="${esc(t(label))}"><span class="loading-spinner" aria-hidden="true"></span></span>`;
 }
 
 function setCalendarBusy(busy) {
@@ -284,7 +277,7 @@ function dateToDayNumber(value) {
 }
 
 function plantingDisplayName(planting) {
-  const name = String(planting?.name || "Unnamed planting").trim();
+  const name = String(planting?.name || t("Unnamed planting")).trim();
   const variety = String(planting?.variety || "").trim();
   return variety && !name.toLowerCase().includes(variety.toLowerCase()) ? `${name} (${variety})` : name;
 }
@@ -306,11 +299,11 @@ function plantingMarkersForDate(dateIso) {
     const name = plantingDisplayName(planting);
     if (Number.isFinite(startNum) && startNum === dayNum) {
       markers.start = true;
-      markers.labels.push(`Start ${name}`);
+      markers.labels.push(t("Start {name}", { name }));
     }
     if (Number.isFinite(harvestNum) && harvestNum === dayNum) {
       markers.harvest = true;
-      markers.labels.push(`Harvest ${name}`);
+      markers.labels.push(t("Harvest {name}", { name }));
     }
     if (Number.isFinite(startNum) && startNum <= dayNum && (!Number.isFinite(harvestNum) || dayNum <= harvestNum)) {
       markers.active = true;
@@ -334,7 +327,7 @@ function fillPlantingForm(planting) {
   if (editor) {
     editor.open = true;
     const summary = editor.querySelector(":scope > summary");
-    if (summary) summary.textContent = `Edit ${plantingDisplayName(planting)}`;
+    if (summary) summary.textContent = t("Edit {name}", { name: plantingDisplayName(planting) });
   }
   for (const key of ["id", "name", "variety", "plant_type", "plant_part", "start_method", "start_date", "expected_harvest_date", "days_to_maturity", "location", "attributes"]) {
     if (form.elements[key]) form.elements[key].value = planting[key] == null ? "" : String(planting[key]);
@@ -353,31 +346,31 @@ function renderPlantings() {
     return Number.isFinite(selectedDayNumber) && Number.isFinite(start) && start <= selectedDayNumber && (!Number.isFinite(harvest) || selectedDayNumber <= harvest);
   });
   const plantingItem = (planting) => {
-    const harvest = planting.expected_harvest_date ? `Harvest ${planting.expected_harvest_date}` : "Harvest unset";
+    const harvest = planting.expected_harvest_date ? t("Harvest {date}", { date: formatPrintDate(planting.expected_harvest_date, { year: "numeric" }) }) : t("Harvest unset");
     const focus = planting.plant_part || "Auto";
     const method = planting.start_method === "transplant" ? "Transplant" : "Seed";
     return `
       <div class="planting-item">
         <div>
           <strong>${esc(plantingDisplayName(planting))}</strong>
-          <span>${esc(method)} ${esc(planting.start_date || "--")} | ${esc(harvest)} | ${esc(focus)}</span>
+          <span>${esc(t(method))} ${esc(formatPrintDate(planting.start_date, { year: "numeric" }))} | ${esc(harvest)} | ${esc(t(focus))}</span>
         </div>
         <div class="planting-item-actions">
-          <button type="button" data-edit-planting="${esc(planting.id)}">Edit</button>
-          <button type="button" class="secondary-btn" data-delete-planting="${esc(planting.id)}">Delete</button>
+          <button type="button" data-edit-planting="${esc(planting.id)}">${esc(t("Edit"))}</button>
+          <button type="button" class="secondary-btn" data-delete-planting="${esc(planting.id)}">${esc(t("Delete"))}</button>
         </div>
       </div>
     `;
   };
-  const relevantHtml = relevant.length ? relevant.map(plantingItem).join("") : `<div class="empty-list">No active plantings for this day.</div>`;
-  const listHtml = plantings.length ? plantings.map(plantingItem).join("") : `<div class="empty-list">No plantings configured.</div>`;
+  const relevantHtml = relevant.length ? relevant.map(plantingItem).join("") : `<div class="empty-list">${esc(t("No active plantings for this day."))}</div>`;
+  const listHtml = plantings.length ? plantings.map(plantingItem).join("") : `<div class="empty-list">${esc(t("No plantings configured."))}</div>`;
   listEl.innerHTML = `
     <div class="planting-saved">
-      <div class="planting-subhead">Selected Day</div>
+      <div class="planting-subhead">${esc(t("Selected Day"))}</div>
       <div class="planting-scroll">${relevantHtml}</div>
     </div>
     <div class="planting-saved">
-      <div class="planting-subhead">All Saved Plantings</div>
+      <div class="planting-subhead">${esc(t("All Saved Plantings"))}</div>
       <div class="planting-scroll">
         ${listHtml}
       </div>
@@ -398,11 +391,11 @@ function renderAstro(astro) {
     renderCosmicAttributes(null);
     return;
   }
-  moonPhaseLabel.textContent = astro.moon_phase_label || "Moon";
+  moonPhaseLabel.textContent = t(astro.moon_phase_label || "Moon");
   updateSunMoonPositionTimes(astro);
   updateLunarTimeline(astro);
-  document.getElementById("moonLitStat").textContent = Number.isFinite(Number(astro.moon_lit_pct)) ? `${Math.round(Number(astro.moon_lit_pct))}%` : "--";
-  document.getElementById("moonDayStat").textContent = Number.isFinite(Number(astro.moon_phase_value)) ? Number(astro.moon_phase_value).toFixed(1) : "--";
+  document.getElementById("moonLitStat").textContent = Number.isFinite(Number(astro.moon_lit_pct)) ? number(Number(astro.moon_lit_pct) / 100, { style: "percent" }) : "--";
+  document.getElementById("moonDayStat").textContent = Number.isFinite(Number(astro.moon_phase_value)) ? number(astro.moon_phase_value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "--";
   drawSunGraph(astro);
   drawMoonPhase(astro);
   renderCosmicAttributes(astro.cosmic_attributes || null);
@@ -414,12 +407,7 @@ function renderAstro(astro) {
 function formatCosmicDateTime(value) {
   const parsed = new Date(String(value || ""));
   if (Number.isNaN(parsed.getTime())) return "--";
-  return parsed.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
-function formatDaylightMinutes(value) {
-  const total = Math.max(0, Math.round(Number(value) || 0));
-  return `${Math.floor(total / 60)}h ${String(total % 60).padStart(2, "0")}m`;
+  return dateTime(parsed, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: calendarTimezone() });
 }
 
 function renderCosmicAttributes(cosmic) {
@@ -427,55 +415,55 @@ function renderCosmicAttributes(cosmic) {
   const planetTarget = document.getElementById("planetaryAttributes");
   if (!moonTarget || !planetTarget) return;
   if (!cosmic || typeof cosmic !== "object" || !Object.keys(cosmic).length) {
-    moonTarget.innerHTML = '<div class="cosmic-empty">Moon attributes unavailable.</div>';
-    planetTarget.innerHTML = '<div class="cosmic-empty">Planetary information unavailable.</div>';
+    moonTarget.innerHTML = `<div class="cosmic-empty">${esc(t("Moon attributes unavailable."))}</div>`;
+    planetTarget.innerHTML = `<div class="cosmic-empty">${esc(t("Planetary information unavailable."))}</div>`;
     return;
   }
 
   const aspects = Array.isArray(cosmic.planetary_aspects) ? cosmic.planetary_aspects : [];
   const aspectLines = aspects.length
-    ? aspects.map((item) => `<div class="cosmic-line"><strong>${esc(item.bodies || "--")}</strong> ${esc(item.aspect || "")} · ${esc(item.orb_deg)}° orb</div>`).join("")
-    : '<div class="cosmic-line">No major aspect within 3°.</div>';
+    ? aspects.map((item) => `<div class="cosmic-line"><strong>${esc(String(item.bodies || "--").split("–").map((body) => t(body)).join("–"))}</strong> ${esc(t(item.aspect || ""))} · ${esc(t("{degrees}° orb", { degrees: number(item.orb_deg, { maximumFractionDigits: 1 }) }))}</div>`).join("")
+    : `<div class="cosmic-line">${esc(t("No major aspect within 3°."))}</div>`;
   const zodiac = Array.isArray(cosmic.planet_zodiac) ? cosmic.planet_zodiac : [];
   const zodiacLines = zodiac.length
-    ? zodiac.map((item) => `<div class="cosmic-line"><strong>${esc(item.body || "--")}</strong><span>${esc(item.sign || "--")}</span></div>`).join("")
-    : '<div class="cosmic-line">Planet zodiac information unavailable.</div>';
+    ? zodiac.map((item) => `<div class="cosmic-line"><strong>${esc(t(item.body || "--"))}</strong><span>${esc(t(item.sign || "--"))}</span></div>`).join("")
+    : `<div class="cosmic-line">${esc(t("Planet zodiac information unavailable."))}</div>`;
 
   const direction = cosmic.moon_direction_window || {};
   const distance = cosmic.moon_distance || {};
   const distanceEvents = Array.isArray(distance.events) ? distance.events : [];
-  const distanceEventLines = distanceEvents.map((item) => `<div class="cosmic-line">${esc(item.kind || "Event")} ${formatCosmicDateTime(item.at)} · ${Number(item.distance_km || 0).toLocaleString()} km</div>`).join("");
+  const distanceEventLines = distanceEvents.map((item) => `<div class="cosmic-line">${esc(t(item.kind || "Event"))} ${formatCosmicDateTime(item.at)} · ${number(item.distance_km || 0)} km</div>`).join("");
 
   const eclipses = Array.isArray(cosmic.eclipses) ? cosmic.eclipses : [];
   const eclipseLines = eclipses.length
-    ? eclipses.map((item) => `<div class="cosmic-line"><strong>${esc(item.kind || "Eclipse")}</strong> · ${formatCosmicDateTime(item.at)}</div>`).join("")
-    : '<div class="cosmic-line">No lunar eclipse in the next year.</div>';
+    ? eclipses.map((item) => `<div class="cosmic-line"><strong>${esc(t(item.kind || "Eclipse"))}</strong> · ${formatCosmicDateTime(item.at)}</div>`).join("")
+    : `<div class="cosmic-line">${esc(t("No lunar eclipse in the next year."))}</div>`;
 
   moonTarget.innerHTML = `
     <section class="cosmic-group">
-      <h3>Moon Direction Window</h3>
-      <div class="cosmic-line"><strong>${esc(String(direction.direction || "--").replace(/^./, (letter) => letter.toUpperCase()))}</strong></div>
-      <div class="cosmic-line">${formatCosmicDateTime(direction.start)} to ${formatCosmicDateTime(direction.end)}</div>
+      <h3>${esc(t("Moon Direction Window"))}</h3>
+      <div class="cosmic-line"><strong>${esc(t(String(direction.direction || "--")))}</strong></div>
+      <div class="cosmic-line">${esc(t("{start} to {end}", { start: formatCosmicDateTime(direction.start), end: formatCosmicDateTime(direction.end) }))}</div>
     </section>
     <section class="cosmic-group">
-      <h3>Moon Distance / Declination</h3>
-      <div class="cosmic-line"><strong>${Number(distance.km || 0).toLocaleString()} km</strong> · ${esc(distance.trend || "--")}</div>
-      <div class="cosmic-line">Declination ${Number(distance.declination_deg || 0).toFixed(1)}°</div>
+      <h3>${esc(t("Moon Distance / Declination"))}</h3>
+      <div class="cosmic-line"><strong>${number(distance.km || 0)} km</strong> · ${esc(t(distance.trend || "--"))}</div>
+      <div class="cosmic-line">${esc(t("Declination {degrees}°", { degrees: number(distance.declination_deg || 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }))}</div>
       ${distanceEventLines}
     </section>
     <section class="cosmic-group">
-      <h3>Eclipses</h3>
+      <h3>${esc(t("Eclipses"))}</h3>
       ${eclipseLines}
     </section>
   `;
 
   planetTarget.innerHTML = `
     <section class="cosmic-group">
-      <h3>Current Major Aspects</h3>
+      <h3>${esc(t("Current Major Aspects"))}</h3>
       ${aspectLines}
     </section>
     <section class="cosmic-group">
-      <h3>Planet Zodiac</h3>
+      <h3>${esc(t("Planet Zodiac"))}</h3>
       <div class="planet-zodiac-list">${zodiacLines}</div>
     </section>
   `;
@@ -535,7 +523,7 @@ function drawSunGraph(astro) {
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "#7b7a73";
     ctx.font = "600 16px Avenir Next";
-    ctx.fillText("Sun/Moon data unavailable", 24, h / 2);
+    ctx.fillText(t("Sun/Moon data unavailable"), 24, h / 2);
     return;
   }
 
@@ -626,9 +614,10 @@ function drawSunGraph(astro) {
   ctx.font = "700 12px Avenir Next, sans-serif";
   ctx.textBaseline = "top";
   ctx.fillStyle = "#8d7115";
-  ctx.fillText("Sun", pad.left + 8, pad.top + 6);
+  ctx.fillText(t("Sun"), pad.left + 8, pad.top + 6);
+  const sunLabelWidth = ctx.measureText(t("Sun")).width;
   ctx.fillStyle = "#2e78a9";
-  ctx.fillText("Moon", pad.left + 50, pad.top + 6);
+  ctx.fillText(t("Moon"), pad.left + 24 + sunLabelWidth, pad.top + 6);
   ctx.restore();
 
   const currentMinutes = currentMinutesForAstro(astro);
@@ -667,20 +656,16 @@ function drawSunGraph(astro) {
   const moonDec = Number(astro.moon_declination);
   const source = String(astro.moon_position_source || "").trim();
   if (Number.isFinite(moonDec)) {
-    canvas.title = `Moon declination ${moonDec.toFixed(1)} deg${source ? ` (${source})` : ""}`;
+    canvas.title = t("Moon declination {degrees}°", {
+      degrees: number(moonDec, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    }) + (source ? ` (${source})` : "");
   } else {
     canvas.removeAttribute("title");
   }
 }
 
 function sunMoon29Label(day) {
-  const direct = String(day?.label || "").trim();
-  if (direct) return direct;
-  const raw = String(day?.date || "").trim();
-  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return raw || "--";
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))]}${parseInt(m[3], 10)}`;
+  return day?.date ? formatIsoDate(day.date) : "--";
 }
 
 function drawSunMoon29Day(astro) {
@@ -715,10 +700,10 @@ function drawSunMoon29Day(astro) {
   });
   const allElevs = sunPoints.concat(moonPoints).map((point) => point.e).filter((value) => Number.isFinite(value));
   if (!days.length || !allElevs.length) {
-    meta.textContent = "29 day position data unavailable";
+    meta.textContent = t("29 day position data unavailable");
     ctx.fillStyle = "#7b7a73";
     ctx.font = "700 18px Avenir Next, sans-serif";
-    ctx.fillText("29 day position data unavailable", pad.left, ch / 2);
+    ctx.fillText(t("29 day position data unavailable"), pad.left, ch / 2);
     return;
   }
   const totalMin = Math.max(1440, days.length * 1440);
@@ -857,9 +842,9 @@ function drawSunMoon29Day(astro) {
   ctx.textBaseline = "top";
   ctx.textAlign = "right";
   ctx.fillStyle = "#8d7115";
-  ctx.fillText("Sun", cw - pad.right - 52, pad.top + 5);
+  ctx.fillText(t("Sun"), cw - pad.right - 22 - ctx.measureText(t("Moon")).width, pad.top + 5);
   ctx.fillStyle = "#2e78a9";
-  ctx.fillText("Moon", cw - pad.right - 6, pad.top + 5);
+  ctx.fillText(t("Moon"), cw - pad.right - 6, pad.top + 5);
   ctx.restore();
   meta.textContent = `${sunMoon29Label(days[0])} - ${sunMoon29Label(days[days.length - 1])}`;
 }
@@ -991,7 +976,7 @@ function renderMoonPhaseDisk(canvas, moon) {
   canvas.dataset.illumination = String(illuminationPercent);
   canvas.dataset.brightLimbAngle = String(moon.bright_limb_angle || 0);
   canvas.dataset.diskRotation = String(moon.disk_rotation || 0);
-  canvas.setAttribute("aria-label", `${moon.name || "Moon"}, ${Math.round(illuminationPercent)} percent illuminated`);
+  canvas.setAttribute("aria-label", t("{phase}, {percent} illuminated", { phase: t(moon.name || "Moon"), percent: number(illuminationPercent / 100, { style: "percent" }) }));
 }
 
 function referenceBrightLimbAngle(phaseValue) {
@@ -1008,7 +993,7 @@ function renderLunarPhaseSide(containerId, title, phases, isReferenceMode) {
   container.replaceChildren();
   const heading = document.createElement("p");
   heading.className = "lunar-cycle-side-title";
-  heading.textContent = title;
+  heading.textContent = t(title);
   container.appendChild(heading);
   phases.forEach((phase) => {
     const step = document.createElement("div");
@@ -1019,10 +1004,10 @@ function renderLunarPhaseSide(containerId, title, phases, isReferenceMode) {
     canvas.height = 92;
     canvas.dataset.cyclePhase = String(phase.phase_value ?? "");
     const name = document.createElement("small");
-    name.textContent = phase.name || "Moon phase";
+    name.textContent = t(phase.name || "Moon phase");
     const phaseDate = document.createElement("time");
     phaseDate.dateTime = phase.representative_date || "";
-    phaseDate.textContent = phase.date_label || formatIsoDate(phase.representative_date);
+    phaseDate.textContent = formatIsoDate(phase.representative_date);
     step.append(canvas, name, phaseDate);
     container.appendChild(step);
     renderMoonPhaseDisk(canvas, {
@@ -1058,11 +1043,13 @@ function drawMoonPhase(astro) {
   const cycle = pairedMoonPhaseCycle(rawCycle);
   renderLunarPhaseSide("previousMoonPhases", "Previous phases", cycle.slice(0, 4), isReferenceMode);
   renderLunarPhaseSide("upcomingMoonPhases", "Upcoming phases", cycle.slice(4, 8), isReferenceMode);
-  document.getElementById("moonPhaseLabel").textContent = astro.moon_phase_label || "Moon";
+  document.getElementById("moonPhaseLabel").textContent = t(astro.moon_phase_label || "Moon");
   const altitude = Number(astro.moon_altitude_now);
   document.getElementById("moonOrientationStat").textContent = isReferenceMode
-    ? "Reference diagram"
-    : `Observer-local orientation${Number.isFinite(altitude) ? ` · ${altitude.toFixed(1)}° altitude${altitude < 0 ? " (below horizon)" : ""}` : ""}`;
+    ? t("Reference diagram")
+    : t("Observer-local orientation") + (Number.isFinite(altitude)
+      ? ` · ${t("{degrees}° altitude", { degrees: number(altitude, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) })}${altitude < 0 ? ` (${t("below horizon")})` : ""}`
+      : "");
 }
 
 moonSurfaceImage.addEventListener("load", () => {
@@ -1094,7 +1081,7 @@ async function loadCalendar(monthKey = "", preferredDate = "", options = {}) {
     }
   } catch (err) {
     if (requestId !== state.calendarRequestId) return;
-    state.payload = { ok: false, reason: "Calendar unavailable.", calendar: [] };
+    state.payload = { ok: false, reason: t("Calendar unavailable."), calendar: [] };
     render({ refreshSummary: false });
   } finally {
     if (requestId === state.calendarRequestId) setCalendarBusy(false);
@@ -1114,7 +1101,9 @@ async function fetchDailySummary(dayIso) {
   const request = fetch(`/api/daily-summary?day=${encodeURIComponent(dayIso)}`)
     .then((resp) => resp.json().then((payload) => ({ resp, payload })))
     .then(({ resp, payload }) => {
-      const summary = resp.ok && payload && payload.ok ? String(payload.summary || "") : "Daily summary unavailable.";
+      const summary = resp.ok && payload?.ok
+        ? (payload.summary_sections?.length ? payload.summary_sections : String(payload.summary || ""))
+        : "Daily summary unavailable.";
       state.summaryCache[dayIso] = summary;
       state.sunCache[dayIso] = resp.ok && payload?.ok ? payload.sun : null;
       return summary;
@@ -1149,31 +1138,77 @@ async function loadDailySummary(dayIso) {
   setSummaryBusy(false);
 }
 
-function renderDailyGuidance(container, summary) {
-  const lines = String(summary || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const actions = [];
-  const warnings = [];
-  const plants = [];
-  const technical = [];
-  for (const line of lines) {
-    if (/^(Suggestion|Timing|Observation):/i.test(line)) actions.push(line.replace(/^[^:]+:\s*/, ""));
-    else if (/^(Caution|Plant Condition):/i.test(line)) warnings.push(line.replace(/^[^:]+:\s*/, ""));
-    else if (/^Plant (Plan|Attributes):/i.test(line)) plants.push(line.replace(/^[^:]+:\s*/, ""));
-    else if (line !== "Biodynamic Hints") technical.push(line);
-  }
-  const group = (title, items, className = "") => items.length ? `<section class="guidance-group ${className}"><h3>${esc(title)}</h3><ul>${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></section>` : "";
-  const astralDetails = technical.map((line) => {
-    if (["Selected Day", "Biodynamic Influences", "Astral Notes"].includes(line)) {
-      return `<strong class="astral-section-title">${esc(line)}</strong>`;
+function renderSummaryValue(value) {
+  if (Array.isArray(value)) return value.map(renderSummaryValue).join(" | ");
+  if (value && typeof value === "object") {
+    switch (value.kind) {
+      case "date":
+        return dateLabel(value.value, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      case "clock":
+        return formatTime(value.value);
+      case "timestamp":
+        return formatCosmicDateTime(value.value);
+      case "number":
+        return typeof value.value === "number" ? number(value.value) : value.value;
+      case "label":
+        return t(value.value);
+      case "bodies":
+        return value.value.split("–").map((body) => t(body)).join("–");
+      case "labels":
+        return value.value.split(", ").map((label) => t(label)).join(", ");
+      default:
+        return renderSummaryMessage(value.text, value.values);
     }
-    return `<span>${esc(line)}</span>`;
+  }
+  return value;
+}
+
+function renderSummaryMessage(text, values = {}) {
+  const localized = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, renderSummaryValue(value)]));
+  return t(text, localized);
+}
+
+function summaryLines(summary) {
+  return Array.isArray(summary)
+    ? summary.flat()
+    : String(summary || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+const guidanceGroups = {
+  Suggestion: "actions",
+  Timing: "actions",
+  Observation: "actions",
+  Caution: "warnings",
+  "Plant Condition": "warnings",
+  "Plant Plan": "plants",
+  "Plant Attributes": "plants",
+};
+
+function renderDailyGuidance(container, summary) {
+  const groups = { actions: [], warnings: [], plants: [], technical: [] };
+  for (const line of summaryLines(summary)) {
+    const source = typeof line === "string" ? line : line.text;
+    if (source === "Biodynamic Hints") continue;
+    const prefix = source.split(":", 1)[0];
+    if (Object.hasOwn(guidanceGroups, prefix)) {
+      groups[guidanceGroups[prefix]].push(renderSummaryMessage(source.slice(prefix.length + 1).trimStart(), line.values));
+    } else {
+      groups.technical.push({ source, text: renderSummaryMessage(source, line.values) });
+    }
+  }
+  const group = (title, items, className = "") => items.length ? `<section class="guidance-group ${className}"><h3>${esc(t(title))}</h3><ul>${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></section>` : "";
+  const astralDetails = groups.technical.map(({ source, text }) => {
+    if (["Selected Day", "Biodynamic Influences", "Astral Notes"].includes(source)) {
+      return `<strong class="astral-section-title">${esc(text)}</strong>`;
+    }
+    return `<span>${esc(text)}</span>`;
   }).join("");
   container.innerHTML = [
-    group("Best actions", actions),
-    group("Cautions", warnings, "warning"),
-    group("Plant guidance", plants, "plants"),
-    technical.length ? `<details class="technical-details"><summary>Astral details</summary><div class="astral-details-body">${astralDetails}</div></details>` : "",
-  ].join("") || `<div class="empty-list">Daily guidance unavailable.</div>`;
+    group("Best actions", groups.actions),
+    group("Cautions", groups.warnings, "warning"),
+    group("Plant guidance", groups.plants, "plants"),
+    groups.technical.length ? `<details class="technical-details"><summary>${esc(t("Astral details"))}</summary><div class="astral-details-body">${astralDetails}</div></details>` : "",
+  ].join("") || `<div class="empty-list">${esc(t("Daily guidance unavailable."))}</div>`;
 }
 
 function renderSelectedSun(sun) {
@@ -1181,7 +1216,7 @@ function renderSelectedSun(sun) {
   document.getElementById("selectedSunset").textContent = formatTime(sun?.sunset);
   const minutes = sun?.daylight_minutes;
   document.getElementById("selectedDaylight").textContent = Number.isInteger(minutes) && minutes >= 0
-    ? `${Math.floor(minutes / 60)} Hrs ${minutes % 60} Mins` : "--";
+    ? t("{hours} Hrs {minutes} Mins", { hours: number(Math.floor(minutes / 60)), minutes: number(minutes % 60) }) : "--";
 }
 
 function renderSelectedFacts(day) {
@@ -1193,24 +1228,24 @@ function renderSelectedFacts(day) {
   }
   const events = Array.isArray(day.lunar_events) ? day.lunar_events : [];
   const eventText = events.length
-    ? events.map((ev) => `${ev.label || ev.type || "Event"} ${ev.start || "--"}-${ev.end || "--"}`).join(" | ")
-    : "None";
+    ? events.map((ev) => `${t(ev.label || ev.type || "Event")} ${formatTime(ev.start)}–${formatTime(ev.end)}`).join(" | ")
+    : t("None");
   const flags = [
     day.lunar_node ? "Lunar node" : "",
     day.perigee ? "Perigee" : "",
     day.apogee ? "Apogee" : "",
-  ].filter(Boolean).join(" | ") || "None";
+  ].filter(Boolean).map((flag) => t(flag)).join(" | ") || t("None");
   const segments = (Array.isArray(day.segments) ? day.segments : []).map((seg) => {
     const label = seg.off_label || seg.sign || "--";
-    const part = seg.plant_part && seg.plant_part !== "Rest" ? ` / ${seg.plant_part}` : "";
-    return `<li><span>${esc(seg.start || "--")} to ${esc(seg.end || "--")}</span><strong>${esc(label)}${esc(part)}</strong></li>`;
+    const part = seg.plant_part && seg.plant_part !== "Rest" ? ` / ${t(seg.plant_part)}` : "";
+    return `<li><span>${esc(t("{start} to {end}", { start: formatTime(seg.start), end: formatTime(seg.end) }))}</span><strong>${esc(t(label))}${esc(part)}</strong></li>`;
   }).join("");
   factsEl.innerHTML = `
-    <div><span>Zodiac Moon</span><strong>${esc(day.dominant_sign || "--")}</strong></div>
-    <div><span>Element / Part</span><strong>${esc(day.dominant_element || "--")} / ${esc(day.dominant_plant_part || "--")}</strong></div>
-    <div><span>Moon Direction</span><strong>${esc(day.moon_direction || "--")}</strong></div>
-    <div><span>Flags</span><strong>${esc(flags)}</strong></div>
-    <div class="wide"><span>Lunar Events</span><strong>${esc(eventText)}</strong></div>
+    <div><span>${esc(t("Zodiac Moon"))}</span><strong>${esc(t(day.dominant_sign || "--"))}</strong></div>
+    <div><span>${esc(t("Element / Part"))}</span><strong>${esc(t(day.dominant_element || "--"))} / ${esc(t(day.dominant_plant_part || "--"))}</strong></div>
+    <div><span>${esc(t("Moon Direction"))}</span><strong>${esc(t(day.moon_direction || "--"))}</strong></div>
+    <div><span>${esc(t("Flags"))}</span><strong>${esc(flags)}</strong></div>
+    <div class="wide"><span>${esc(t("Lunar Events"))}</span><strong>${esc(eventText)}</strong></div>
     <ul class="wide segment-list">${segments}</ul>
   `;
 }
@@ -1227,8 +1262,8 @@ async function selectDay(dayIso, options = {}) {
   document.querySelectorAll(".mini-day").forEach((el) => {
     el.classList.toggle("selected", el.dataset.date === dayIso);
   });
-  document.getElementById("selectedDate").textContent = day ? new Date(`${day.date}T00:00:00`).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "Select a day";
-  document.getElementById("selectedMeta").textContent = day ? `${day.dominant_sign || "--"} / ${day.dominant_plant_part || "--"}` : "";
+  document.getElementById("selectedDate").textContent = day ? dateLabel(day.date, { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : t("Select a day");
+  document.getElementById("selectedMeta").textContent = day ? `${t(day.dominant_sign || "--")} / ${t(day.dominant_plant_part || "--")}` : "";
   renderSelectedFacts(day);
   renderSelectedSun(day ? state.sunCache[dayIso] : null);
   const noteInput = document.getElementById("noteInput");
@@ -1317,7 +1352,7 @@ async function loadCalendarRange(monthKey, options = {}) {
     renderRange();
   } catch (err) {
     if (requestId !== state.rangeRequestId) return;
-    if (rangeStatus) rangeStatus.textContent = "Planning range unavailable.";
+    if (rangeStatus) rangeStatus.textContent = t("Planning range unavailable.");
   } finally {
     if (requestId === state.rangeRequestId) setRangeBusy(false);
   }
@@ -1331,14 +1366,14 @@ function renderRange() {
   if (!rangeEl) return;
   if (!payload.ok) {
     rangeEl.innerHTML = "";
-    if (rangeStatus) rangeStatus.textContent = payload.reason || "";
+    if (rangeStatus) rangeStatus.textContent = t(payload.reason || "");
     return;
   }
   if (rangeStatus) rangeStatus.textContent = "";
   const futureMonths = months.slice(1, 13);
   rangeEl.innerHTML = futureMonths.map((monthPayload) => {
     const monthKey = monthKeyForPayload(monthPayload);
-    const weekdays = (Array.isArray(monthPayload.weekday_labels) ? monthPayload.weekday_labels : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]).map((label) => `<div class="mini-weekday">${esc(String(label).slice(0, 1))}</div>`).join("");
+    const weekdays = weekdayLabels("narrow").map((label) => `<div class="mini-weekday">${esc(label)}</div>`).join("");
     const days = Array.isArray(monthPayload.calendar) ? monthPayload.calendar : [];
     const grid = days.map((day) => {
       const classes = ["mini-day"];
@@ -1350,9 +1385,9 @@ function renderRange() {
       if (state.selectedDate === day.date) classes.push("selected");
       const style = `background:${dayBackground(day)};border-color:${esc(day.dominant_color || "#d7d0bf")};color:${dayTextColor(day)};`;
       const markerTitle = plantingMarkers.labels.length ? ` title="${esc(plantingMarkers.labels.join(" | "))}"` : "";
-      return `<button type="button" class="${classes.join(" ")}" data-date="${esc(day.date)}" data-month="${esc(monthKey)}" style="${style}"${markerTitle}>${esc(day.day)}</button>`;
+      return `<button type="button" class="${classes.join(" ")}" data-date="${esc(day.date)}" data-month="${esc(monthKey)}" style="${style}"${markerTitle}>${esc(number(day.day))}</button>`;
     }).join("");
-    return `<section class="range-month"><h3>${esc(monthPayload.month_label || monthKey || "--")}</h3><div class="mini-calendar">${weekdays}${grid}</div></section>`;
+    return `<section class="range-month"><h3>${esc(formatMonth(monthKey, monthPayload.month_label))}</h3><div class="mini-calendar">${weekdays}${grid}</div></section>`;
   }).join("");
   rangeEl.querySelectorAll(".mini-day").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1367,31 +1402,38 @@ function renderRange() {
   });
 }
 
+function calendarInfluence(sign, element, part) {
+  return t("{sign} Moon | {element} / {part}", {
+    sign: t(sign || "--"), element: t(element || "--"), part: t(part || "--"),
+  });
+}
+
 function render(options = {}) {
   const payload = state.payload || {};
   const calendarEl = document.getElementById("calendar");
   const monthLabel = document.getElementById("monthLabel");
   const summaryLine = document.getElementById("summaryLine");
-  const weekdays = Array.isArray(payload.weekday_labels) ? payload.weekday_labels : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekdays = weekdayLabels();
   const days = Array.isArray(payload.calendar) ? payload.calendar : [];
-  monthLabel.textContent = payload.month_label || state.month || "--";
+  monthLabel.textContent = formatMonth(state.month, payload.month_label);
   const headerDate = document.getElementById("headerDate");
-  const astro = payload.astro || {};
   if (headerDate) {
     const dateOptions = { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
-    if (astro.tz) dateOptions.timeZone = astro.tz;
-    headerDate.textContent = new Date().toLocaleDateString([], dateOptions);
+    dateOptions.timeZone = calendarTimezone();
+    headerDate.textContent = dateTime(new Date(), dateOptions);
   }
   renderAstro(payload.astro || null);
   if (!payload.ok) {
-    summaryLine.textContent = payload.reason === "config_missing" ? "Set latitude, longitude, and timezone to load the calendar." : (payload.reason || "Calendar unavailable.");
+    summaryLine.textContent = payload.reason === "config_missing" ? t("Set latitude, longitude, and timezone to load the calendar.") : t(payload.reason || "Calendar unavailable.");
     calendarEl.innerHTML = "";
     selectDay("", { refreshSummary: false });
     return;
   }
   const cur = payload.current || {};
-  summaryLine.textContent = cur.sign ? `${cur.sign} Moon | ${cur.element || "--"} / ${cur.plant_part || "--"} | ${cur.window_start_hm || "--"} to ${cur.window_end_hm || "--"}` : "Unavailable";
-  let html = weekdays.map((label) => `<div class="weekday">${label}</div>`).join("");
+  summaryLine.textContent = cur.sign ? `${calendarInfluence(cur.sign, cur.element, cur.plant_part)} | ${t("{start} to {end}", {
+    start: formatTime(cur.window_start_hm), end: formatTime(cur.window_end_hm),
+  })}` : t("Unavailable");
+  let html = weekdays.map((label) => `<div class="weekday">${esc(label)}</div>`).join("");
   html += days.map((day) => {
     const classes = ["bio-day"];
     const plantingMarkers = plantingMarkersForDate(day.date);
@@ -1405,8 +1447,8 @@ function render(options = {}) {
     const partLabel = String(day.dominant_plant_part || "").trim() || "--";
     const style = `background:${dayBackground(day)};border-color:${esc(day.dominant_color || "#d7d0bf")};color:${dayTextColor(day)};`;
     const markerTitle = plantingMarkers.labels.length ? ` | ${plantingMarkers.labels.join(" | ")}` : "";
-    const accessibleLabel = `${day.date || ""} ${day.dominant_sign || ""} ${partLabel}${markerTitle}`.trim();
-    return `<button type="button" class="${classes.join(" ")}" data-date="${esc(day.date)}" style="${style}" title="${esc(accessibleLabel)}" aria-label="${esc(accessibleLabel)}"><span class="day-number">${esc(day.day)}</span>${plantPartIconMarkup(partLabel)}</button>`;
+    const accessibleLabel = `${formatIsoDate(day.date)} ${t(day.dominant_sign || "")} ${t(partLabel)}${markerTitle}`.trim();
+    return `<button type="button" class="${classes.join(" ")}" data-date="${esc(day.date)}" style="${style}" title="${esc(accessibleLabel)}" aria-label="${esc(accessibleLabel)}"><span class="day-number">${esc(number(day.day))}</span>${plantPartIconMarkup(partLabel)}</button>`;
   }).join("");
   calendarEl.innerHTML = html;
   calendarEl.querySelectorAll(".bio-day").forEach((btn) => btn.addEventListener("click", () => {
@@ -1429,40 +1471,38 @@ function printMonthDays(payload) {
 }
 
 function formatPrintDate(value, options = {}) {
-  const m = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return value || "--";
-  const date = new Date(`${value}T00:00:00`);
-  return date.toLocaleDateString([], {
-    weekday: options.weekday || "short",
-    month: "short",
-    day: "numeric",
-    year: options.year || undefined,
-  });
+  return dateLabel(value, { month: "short", day: "numeric", ...options });
 }
 
 function fallbackHintForDay(day) {
   const segments = Array.isArray(day?.segments) ? day.segments : [];
   const segmentText = segments.map((seg) => {
-    const part = seg.plant_part && seg.plant_part !== "Rest" ? ` / ${seg.plant_part}` : "";
-    return `${seg.start || "--"} to ${seg.end || "--"}: ${seg.off_label || seg.sign || "--"}${part}`;
+    const part = seg.plant_part && seg.plant_part !== "Rest" ? ` / ${t(seg.plant_part)}` : "";
+    return `${t("{start} to {end}", { start: formatTime(seg.start), end: formatTime(seg.end) })}: ${t(seg.off_label || seg.sign || "--")}${part}`;
   }).join("\n");
   const flags = [
     day?.lunar_node ? "Lunar node" : "",
     day?.perigee ? "Perigee" : "",
     day?.apogee ? "Apogee" : "",
-  ].filter(Boolean).join(", ");
+  ].filter(Boolean).map((flag) => t(flag)).join(", ");
   const lines = [
-    `${day?.dominant_sign || "--"} Moon | ${day?.dominant_element || "--"} / ${day?.dominant_plant_part || "--"}`,
-    day?.moon_direction ? `Moon direction: ${day.moon_direction}` : "",
-    flags ? `Flags: ${flags}` : "",
+    calendarInfluence(day?.dominant_sign, day?.dominant_element, day?.dominant_plant_part),
+    day?.moon_direction ? t("Moon direction: {direction}", { direction: t(day.moon_direction) }) : "",
+    flags ? t("Flags: {flags}", { flags }) : "",
     segmentText,
   ].filter(Boolean);
   return lines.join("\n");
 }
 
 function compactPrintHint(summary, day) {
-  const text = String(summary || "").replace(/^Biodynamic Hints\s*/i, "").trim();
-  return text || fallbackHintForDay(day);
+  const lines = summaryLines(summary).map((line) => {
+    const source = typeof line === "string" ? line : line.text;
+    if (source === "Biodynamic Hints") return "";
+    const prefix = source.split(":", 1)[0];
+    if (!Object.hasOwn(guidanceGroups, prefix)) return renderSummaryMessage(source, line.values);
+    return `${t(prefix)}: ${renderSummaryMessage(source.slice(prefix.length + 1).trimStart(), line.values)}`;
+  });
+  return lines.filter(Boolean).join("\n") || fallbackHintForDay(day);
 }
 
 async function monthlyPrintHints(payload) {
@@ -1488,7 +1528,7 @@ function immediatePrintHints(payload) {
 }
 
 function buildPrintCalendar(payload) {
-  const weekdays = Array.isArray(payload?.weekday_labels) ? payload.weekday_labels : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekdays = weekdayLabels();
   const days = Array.isArray(payload?.calendar) ? payload.calendar : [];
   const weekdayHtml = weekdays.map((label) => `<div class="print-weekday">${esc(label)}</div>`).join("");
   const dayHtml = days.map((day) => {
@@ -1500,8 +1540,8 @@ function buildPrintCalendar(payload) {
     const partLabel = String(day.dominant_plant_part || "").trim() || "--";
     return `
       <div class="${classes.join(" ")}" style="${style}">
-        <span class="print-day-number">${esc(day.day)}</span>
-        <span class="print-day-meta">${esc(partLabel)}</span>
+        <span class="print-day-number">${esc(number(day.day))}</span>
+        <span class="print-day-meta">${esc(t(partLabel))}</span>
       </div>
     `;
   }).join("");
@@ -1529,24 +1569,24 @@ function plantingRelevantToMonth(planting, bounds) {
 function buildPrintPlantings(days) {
   const bounds = monthBounds(days);
   const plantings = sortedPlantings().filter((planting) => plantingRelevantToMonth(planting, bounds));
-  if (!plantings.length) return `<p class="print-empty">No plantings overlap this month.</p>`;
+  if (!plantings.length) return `<p class="print-empty">${esc(t("No plantings overlap this month."))}</p>`;
   return `
     <div class="print-planting-list">
       ${plantings.map((planting) => {
         const details = [
-          planting.start_method ? `Start: ${planting.start_method}` : "",
-          planting.start_date ? `Start date: ${planting.start_date}` : "",
-          planting.expected_harvest_date ? `Harvest: ${planting.expected_harvest_date}` : "",
-          planting.days_to_maturity ? `Days to maturity: ${planting.days_to_maturity}` : "",
-          planting.location ? `Location: ${planting.location}` : "",
-          planting.plant_part ? `Focus: ${planting.plant_part}` : "",
-          planting.plant_type ? `Type: ${planting.plant_type}` : "",
+          planting.start_method ? t("Start: {value}", { value: t(planting.start_method === "transplant" ? "Transplant" : "Seed") }) : "",
+          planting.start_date ? t("Start date: {value}", { value: formatPrintDate(planting.start_date, { year: "numeric" }) }) : "",
+          planting.expected_harvest_date ? t("Harvest: {value}", { value: formatPrintDate(planting.expected_harvest_date, { year: "numeric" }) }) : "",
+          planting.days_to_maturity ? t("Days to maturity: {value}", { value: number(planting.days_to_maturity) }) : "",
+          planting.location ? t("Location: {value}", { value: planting.location }) : "",
+          planting.plant_part ? t("Focus: {value}", { value: t(planting.plant_part) }) : "",
+          planting.plant_type ? t("Type: {value}", { value: planting.plant_type }) : "",
         ].filter(Boolean);
         const attributes = String(planting.attributes || "").trim();
         return `
           <article class="print-planting">
             <h3>${esc(plantingDisplayName(planting))}</h3>
-            <p>${details.map(esc).join(" | ") || "No planting details configured."}</p>
+            <p>${details.map(esc).join(" | ") || esc(t("No planting details configured."))}</p>
             ${attributes ? `<p>${esc(attributes)}</p>` : ""}
           </article>
         `;
@@ -1568,7 +1608,7 @@ function printNotesForMonth(days) {
 
 function buildPrintNotes(days) {
   const notes = printNotesForMonth(days);
-  if (!notes.length) return `<p class="print-empty">No notes for this month.</p>`;
+  if (!notes.length) return `<p class="print-empty">${esc(t("No notes for this month."))}</p>`;
   return `
     <div class="print-note-list">
       ${notes.map(({ day, note }) => `
@@ -1582,7 +1622,7 @@ function buildPrintNotes(days) {
 }
 
 function buildPrintHints(hints) {
-  if (!hints.length) return `<p class="print-empty">No BD hints available for this month.</p>`;
+  if (!hints.length) return `<p class="print-empty">${esc(t("No BD hints available for this month."))}</p>`;
   return `
     <div class="print-hint-list">
       ${hints.map(({ day, summary }) => `
@@ -1597,27 +1637,27 @@ function buildPrintHints(hints) {
 
 function buildPrintReport(payload, hints) {
   const days = printMonthDays(payload);
-  const selectedMonth = payload?.month_label || state.month || "Selected Month";
-  const generatedAt = new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const selectedMonth = formatMonth(state.month, t("Selected Month"));
+  const generatedAt = dateTime(new Date(), { dateStyle: "medium", timeStyle: "short", timeZone: calendarTimezone() });
   return `
     <header class="print-report-head">
-      <h1>${esc(selectedMonth)} Biodynamic Calendar</h1>
-      <p>${esc(payload?.current?.sign || "--")} Moon | ${esc(payload?.current?.element || "--")} / ${esc(payload?.current?.plant_part || "--")} | Printed ${esc(generatedAt)}</p>
+      <h1>${esc(t("{month} Biodynamic Calendar", { month: selectedMonth }))}</h1>
+      <p>${esc(calendarInfluence(payload.current?.sign, payload.current?.element, payload.current?.plant_part))} | ${esc(t("Printed {date}", { date: generatedAt }))}</p>
     </header>
     <section class="print-section print-calendar-section">
-      <h2>Current Month Calendar</h2>
+      <h2>${esc(t("Current Month Calendar"))}</h2>
       ${buildPrintCalendar(payload)}
     </section>
     <section class="print-section print-hints-section">
-      <h2>BD Hints for ${esc(selectedMonth)}</h2>
+      <h2>${esc(t("BD Hints for {month}", { month: selectedMonth }))}</h2>
       ${buildPrintHints(hints)}
     </section>
     <section class="print-section print-plantings-section">
-      <h2>Plantings</h2>
+      <h2>${esc(t("Plantings"))}</h2>
       ${buildPrintPlantings(days)}
     </section>
     <section class="print-section print-notes-section">
-      <h2>Your Notes</h2>
+      <h2>${esc(t("Your Notes"))}</h2>
       ${buildPrintNotes(days)}
     </section>
   `;
@@ -1631,9 +1671,9 @@ function stageCurrentMonthReport() {
   try {
     const hints = immediatePrintHints(payload);
     report.innerHTML = buildPrintReport(payload, hints);
-    const title = `${payload.month_label || state.month || "Selected Month"} Biodynamic Calendar`;
+    const title = t("{month} Biodynamic Calendar", { month: formatMonth(state.month, t("Selected Month")) });
     const key = `bd-calendar-report-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    window.localStorage.setItem(key, JSON.stringify({ title, html: report.innerHTML }));
+    window.localStorage.setItem(key, JSON.stringify({ title, html: report.innerHTML, language: document.documentElement.lang }));
     printButton.href = `/report?key=${encodeURIComponent(key)}`;
   } catch (err) {
     return false;
@@ -1674,7 +1714,7 @@ try {
 const customThemeAddImage = document.createElement("button");
 customThemeAddImage.type = "button";
 customThemeAddImage.className = "secondary-btn custom-theme-row-action";
-customThemeAddImage.textContent = "Add Image";
+customThemeAddImage.textContent = t("Add Image");
 let savedThemePreference = document.body.dataset.themePreference || "auto";
 let savedResolvedTheme = Array.from(document.body.classList).find((name) => name.startsWith("theme-"))?.slice(6) || "spring";
 let sceneryReturnFocus = null;
@@ -1742,7 +1782,7 @@ function applySeasonTheme(theme) {
 }
 
 function seasonLabel(theme) {
-  return theme.replace(/^./, (letter) => letter.toUpperCase());
+  return t(theme.replace(/^./, (letter) => letter.toUpperCase()));
 }
 
 function syncSceneryControls(preference, resolved) {
@@ -1755,7 +1795,7 @@ function syncSceneryControls(preference, resolved) {
     const custom = resolveCustomTheme(preference);
     sceneryCaption.textContent = custom
       ? `${custom.image.name} · ${custom.theme.name}`
-      : preference === "auto" ? `${seasonLabel(resolved)} · Automatic` : `${seasonLabel(resolved)} Valley`;
+      : preference === "auto" ? `${seasonLabel(resolved)} · ${t("Automatic")}` : t("{season} Valley", { season: seasonLabel(resolved) });
   }
 }
 
@@ -1812,6 +1852,8 @@ document.querySelectorAll("[data-open-settings]").forEach((button) => {
   button.addEventListener("click", () => {
     savedThemePreference = document.body.dataset.themePreference || savedThemePreference;
     savedResolvedTheme = Array.from(document.body.classList).find((name) => name.startsWith("theme-"))?.slice(6) || savedResolvedTheme;
+    const languageForm = document.getElementById("languageForm");
+    languageForm.elements.language_mode.value = languageForm.dataset.languageMode;
     activateSettingsPane("location");
     settingsDialog?.showModal();
   });
@@ -1864,13 +1906,40 @@ sceneryView?.addEventListener("click", (event) => {
   if (event.target === sceneryView) closeSceneryView();
 });
 
+document.getElementById("languageForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const mode = form.elements.language_mode.value;
+  const button = form.querySelector("button");
+  const status = document.getElementById("status");
+  button.disabled = true;
+  try {
+    const response = await fetch("/api/language", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({language_mode: mode}),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error("Language save failed");
+    if (payload.language_mode !== form.dataset.languageMode) {
+      window.location.reload();
+      return;
+    }
+    status.textContent = t("Language saved.");
+  } catch (error) {
+    status.textContent = t("Failed to save language.");
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.getElementById("appearanceForm")?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const status = document.getElementById("status");
   const saveButton = document.getElementById("saveAppearanceBtn");
   const theme = appearanceInputs.find((input) => input.checked)?.value || "auto";
   saveButton.disabled = true;
-  status.textContent = "Saving appearance.";
+  status.textContent = t("Saving appearance.");
   try {
     const response = await fetch("/api/appearance", {
       method: "POST",
@@ -1885,11 +1954,11 @@ document.getElementById("appearanceForm")?.addEventListener("submit", async (eve
     if (savedThemePreference === "auto") document.body.dataset.automaticTheme = savedResolvedTheme;
     applySeasonTheme(savedThemePreference);
     const custom = resolveCustomTheme(savedThemePreference);
-    const savedLabel = custom?.image?.name || (savedThemePreference === "auto" ? "Automatic" : seasonLabel(savedThemePreference));
-    status.textContent = `${savedLabel} appearance saved.`;
+    const savedLabel = custom?.image?.name || (savedThemePreference === "auto" ? t("Automatic") : seasonLabel(savedThemePreference));
+    status.textContent = t("{theme} appearance saved.", { theme: savedLabel });
   } catch (error) {
     applySeasonTheme(savedThemePreference);
-    status.textContent = "Failed to save appearance.";
+    status.textContent = t("Failed to save appearance.");
   } finally {
     saveButton.disabled = false;
   }
@@ -1899,7 +1968,7 @@ function customThemeField(labelText, control) {
   const label = document.createElement("label");
   label.className = "custom-theme-field";
   const caption = document.createElement("span");
-  caption.textContent = labelText;
+  caption.textContent = t(labelText);
   label.append(caption, control);
   return label;
 }
@@ -1926,18 +1995,18 @@ function addCustomThemeImageRow() {
   const preview = document.createElement("div");
   preview.className = "custom-theme-upload-preview";
   preview.setAttribute("role", "img");
-  preview.setAttribute("aria-label", "Selected image preview");
+  preview.setAttribute("aria-label", t("Selected image preview"));
   const name = document.createElement("input");
   name.type = "text";
   name.maxLength = 60;
-  name.placeholder = "Image name";
+  name.placeholder = t("Image name");
   name.className = "custom-theme-image-name";
   const palette = document.createElement("select");
   palette.className = "custom-theme-palette";
   themePalettes.forEach((item) => {
     const option = document.createElement("option");
     option.value = String(item.id || "");
-    option.textContent = String(item.name || item.id || "Palette");
+    option.textContent = t(String(item.name || item.id || "Palette"));
     palette.appendChild(option);
   });
   const palettePreview = document.createElement("div");
@@ -1958,7 +2027,7 @@ function addCustomThemeImageRow() {
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "secondary-btn custom-theme-row-action custom-theme-remove-image";
-  remove.textContent = "Remove Image";
+  remove.textContent = t("Remove Image");
   remove.addEventListener("click", () => {
     if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
     row.remove();
@@ -2028,13 +2097,13 @@ function appendCustomThemeCollection(theme) {
   const title = document.createElement("strong");
   title.textContent = String(theme.name || "Custom Theme");
   const kind = document.createElement("small");
-  kind.textContent = "Added theme";
+  kind.textContent = t("Added theme");
   titleWrap.append(title, kind);
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "custom-theme-delete secondary-btn";
   remove.dataset.themeId = String(theme.id || "");
-  remove.textContent = "Delete";
+  remove.textContent = t("Delete");
   head.append(titleWrap, remove);
   const picker = document.createElement("div");
   picker.className = "theme-picker";
@@ -2052,13 +2121,13 @@ function appendCustomThemeCollection(theme) {
     thumbnail.setAttribute("aria-hidden", "true");
     const badge = document.createElement("i");
     badge.className = "custom-theme-badge";
-    badge.textContent = "Custom";
+    badge.textContent = t("Custom");
     thumbnail.appendChild(badge);
     const copy = document.createElement("span");
     const imageName = document.createElement("strong");
     imageName.textContent = String(image.name || "Custom Theme");
     const paletteName = document.createElement("small");
-    paletteName.textContent = String(image.palette_name || "Custom palette");
+    paletteName.textContent = t(String(image.palette_name || "Custom palette"));
     copy.append(imageName, paletteName);
     label.append(radio, thumbnail, copy);
     picker.appendChild(label);
@@ -2072,7 +2141,7 @@ async function createCustomTheme() {
   const rows = Array.from(customThemeImageList?.querySelectorAll(".custom-theme-image-row") || []);
   const name = String(customThemeName?.value || "").trim();
   if (!name) {
-    if (customThemeStatus) customThemeStatus.textContent = "Enter a theme name.";
+    if (customThemeStatus) customThemeStatus.textContent = t("Enter a theme name.");
     return;
   }
   const body = new FormData();
@@ -2082,11 +2151,11 @@ async function createCustomTheme() {
     const imageName = String(row.querySelector(".custom-theme-image-name")?.value || "").trim();
     const palette = String(row.querySelector(".custom-theme-palette")?.value || "");
     if (!file || !imageName) {
-      if (customThemeStatus) customThemeStatus.textContent = "Choose and name every image.";
+      if (customThemeStatus) customThemeStatus.textContent = t("Choose and name every image.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      if (customThemeStatus) customThemeStatus.textContent = "Each image must be 5 MB or smaller.";
+      if (customThemeStatus) customThemeStatus.textContent = t("Each image must be 5 MB or smaller.");
       return;
     }
     body.append("images", file);
@@ -2097,18 +2166,18 @@ async function createCustomTheme() {
   try {
     if (customThemeCreate) {
       customThemeCreate.disabled = true;
-      customThemeCreate.textContent = "Creating…";
+      customThemeCreate.textContent = t("Creating…");
     }
-    if (customThemeStatus) customThemeStatus.textContent = "Processing images…";
+    if (customThemeStatus) customThemeStatus.textContent = t("Processing images…");
     const response = await fetch("/api/themes", {method: "POST", body});
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.ok) throw new Error(String(payload.error || "Could not create theme."));
     customThemes.push(payload.theme);
     appendCustomThemeCollection(payload.theme);
     closeCustomThemeDialog();
-    document.getElementById("status").textContent = "Custom theme created. Select an image and save Appearance to use it.";
+    document.getElementById("status").textContent = t("Custom theme created. Select an image and save Appearance to use it.");
   } catch (error) {
-    if (customThemeStatus) customThemeStatus.textContent = error?.message || "Could not create theme.";
+    if (customThemeStatus) customThemeStatus.textContent = t(error?.message || "Could not create theme.");
   } finally {
     if (customThemeCreate) {
       customThemeCreate.disabled = false;
@@ -2119,11 +2188,11 @@ async function createCustomTheme() {
 
 async function deleteCustomTheme(button) {
   const themeId = String(button?.dataset?.themeId || "");
-  if (!themeId || !window.confirm("Delete this custom theme and its images?")) return;
+  if (!themeId || !window.confirm(t("Delete this custom theme and its images?"))) return;
   const originalLabel = button.textContent;
   try {
     button.disabled = true;
-    button.textContent = "Deleting…";
+    button.textContent = t("Deleting…");
     const response = await fetch(`/api/themes/${encodeURIComponent(themeId)}`, {method: "DELETE"});
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || !payload.ok) throw new Error(String(payload.error || "Could not delete theme."));
@@ -2139,9 +2208,9 @@ async function deleteCustomTheme(button) {
       document.body.dataset.themePreference = "auto";
       applySeasonTheme("auto");
     }
-    document.getElementById("status").textContent = "Custom theme deleted.";
+    document.getElementById("status").textContent = t("Custom theme deleted.");
   } catch (error) {
-    document.getElementById("status").textContent = error?.message || "Could not delete theme.";
+    document.getElementById("status").textContent = t(error?.message || "Could not delete theme.");
     button.disabled = false;
     button.textContent = originalLabel;
   }
@@ -2194,7 +2263,7 @@ document.getElementById("configForm").addEventListener("submit", async (ev) => {
   const saveButton = document.getElementById("saveLocationBtn");
   const status = document.getElementById("status");
   setLocationBusy(saveButton, true);
-  status.textContent = "Saving location.";
+  status.textContent = t("Saving location.");
   try {
     const fd = new FormData(ev.currentTarget);
     const body = Object.fromEntries(fd.entries());
@@ -2205,18 +2274,18 @@ document.getElementById("configForm").addEventListener("submit", async (ev) => {
     });
     const payload = await resp.json();
     if (!resp.ok) {
-      status.textContent = "Failed to save location.";
+      status.textContent = t(payload.reason || "Failed to save location.");
       return;
     }
     applyConfigToForm(payload.config || null);
-    status.textContent = "Location saved.";
+    status.textContent = t("Location saved.");
     clearPerformanceCaches();
     state.followCurrentMonth = true;
     state.selectionPinned = false;
     state.selectedDate = "";
     await loadCalendar("");
   } catch (err) {
-    status.textContent = "Failed to save location.";
+    status.textContent = t("Failed to save location.");
   } finally {
     setLocationBusy(null, false);
   }
@@ -2226,23 +2295,23 @@ document.getElementById("resetLocationBtn").addEventListener("click", async () =
   const resetButton = document.getElementById("resetLocationBtn");
   const status = document.getElementById("status");
   setLocationBusy(resetButton, true);
-  status.textContent = "Resetting location.";
+  status.textContent = t("Resetting location.");
   try {
     const resp = await fetch("/api/config/reset", { method: "POST" });
     const payload = await resp.json();
     if (!resp.ok || !payload.ok) {
-      status.textContent = "Location reset failed.";
+      status.textContent = t("Location reset failed.");
       return;
     }
     applyConfigToForm(payload.config || null);
-    status.textContent = "Location reset.";
+    status.textContent = t("Location reset.");
     clearPerformanceCaches();
     state.followCurrentMonth = true;
     state.selectionPinned = false;
     state.selectedDate = "";
     await loadCalendar("");
   } catch (err) {
-    status.textContent = "Location reset failed.";
+    status.textContent = t("Location reset failed.");
   } finally {
     setLocationBusy(null, false);
   }
@@ -2253,7 +2322,7 @@ document.getElementById("plantingForm").addEventListener("submit", async (ev) =>
   const form = ev.currentTarget;
   const status = document.getElementById("plantingStatus");
   const body = Object.fromEntries(new FormData(form).entries());
-  status.textContent = "Saving planting.";
+  status.textContent = t("Saving planting.");
   try {
     const resp = await fetch("/api/planting", {
       method: "POST",
@@ -2262,7 +2331,7 @@ document.getElementById("plantingForm").addEventListener("submit", async (ev) =>
     });
     const payload = await resp.json();
     if (!resp.ok || !payload.ok) {
-      status.textContent = payload.reason || "Failed to save planting.";
+      status.textContent = t(payload.reason || "Failed to save planting.");
       return;
     }
     state.plantings = Array.isArray(payload.plantings) ? payload.plantings : state.plantings;
@@ -2272,13 +2341,13 @@ document.getElementById("plantingForm").addEventListener("submit", async (ev) =>
     if (editor) {
       editor.open = false;
       const summary = editor.querySelector(":scope > summary");
-      if (summary) summary.textContent = "Add planting";
+      if (summary) summary.textContent = t("Add planting");
     }
     renderPlantings();
-    status.textContent = "Planting saved.";
+    status.textContent = t("Planting saved.");
     await loadCalendar(state.month || "", state.selectedDate, { refreshRange: true });
   } catch (err) {
-    status.textContent = "Failed to save planting.";
+    status.textContent = t("Failed to save planting.");
   }
 });
 
@@ -2288,7 +2357,7 @@ document.getElementById("clearPlantingBtn").addEventListener("click", () => {
   if (editor) {
     editor.open = false;
     const summary = editor.querySelector(":scope > summary");
-    if (summary) summary.textContent = "Add planting";
+    if (summary) summary.textContent = t("Add planting");
   }
   document.getElementById("plantingStatus").textContent = "";
 });
@@ -2307,22 +2376,22 @@ document.getElementById("plantingList").addEventListener("click", async (ev) => 
   const id = deleteBtn.getAttribute("data-delete-planting") || "";
   if (!id) return;
   const status = document.getElementById("plantingStatus");
-  status.textContent = "Deleting planting.";
+  status.textContent = t("Deleting planting.");
   try {
     const resp = await fetch(`/api/planting/${encodeURIComponent(id)}`, { method: "DELETE" });
     const payload = await resp.json();
     if (!resp.ok || !payload.ok) {
-      status.textContent = "Failed to delete planting.";
+      status.textContent = t("Failed to delete planting.");
       return;
     }
     state.plantings = Array.isArray(payload.plantings) ? payload.plantings : [];
     clearPerformanceCaches({ ranges: false, summaries: true });
     resetPlantingForm();
     renderPlantings();
-    status.textContent = payload.deleted ? "Planting deleted." : "Planting was already removed.";
+    status.textContent = payload.deleted ? t("Planting deleted.") : t("Planting was already removed.");
     await loadCalendar(state.month || "", state.selectedDate, { refreshRange: true });
   } catch (err) {
-    status.textContent = "Failed to delete planting.";
+    status.textContent = t("Failed to delete planting.");
   }
 });
 

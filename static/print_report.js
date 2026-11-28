@@ -1,3 +1,5 @@
+import { t } from "./localization.js";
+
 const params = new URLSearchParams(window.location.search);
 const key = params.get("key") || "";
 const target = document.getElementById("stagedPrintReport");
@@ -11,7 +13,8 @@ if (key) {
     const report = stored ? JSON.parse(stored) : null;
     if (report && typeof report.html === "string") {
       target.innerHTML = report.html;
-      document.title = String(report.title || "Biodynamic Calendar Report");
+      document.title = String(report.title || t("Biodynamic Calendar Report"));
+      if (typeof report.language === "string") document.documentElement.lang = report.language;
       reportLoaded = true;
     }
   } catch (err) {
@@ -20,7 +23,10 @@ if (key) {
 }
 
 if (!reportLoaded) {
-  target.innerHTML = '<p class="print-report-error">This report is no longer available. Return to the calendar and select Report again.</p>';
+  const message = document.createElement("p");
+  message.className = "print-report-error";
+  message.textContent = t("This report is no longer available. Return to the calendar and select Report again.");
+  target.replaceChildren(message);
 }
 
 function printReport() {

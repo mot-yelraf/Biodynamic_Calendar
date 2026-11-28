@@ -35,6 +35,7 @@ For illustrated setup and operating instructions, see the
 - iPhone and Android Home Screen shortcuts using the Biodynamic Calendar app icon
 - auto-detect location from saved Astral settings, IP geolocation, or system timezone city fallback
 - palette-matched Settings dialog with Location, seasonal Appearance choices, and Peace Hill Studios artwork
+- System or US English display mode in Settings → Location, with bundled French and Spanish translations
 - four matching valley themes for Spring, Summer, Autumn, and Winter, with optional automatic seasonal switching
 - local custom theme collections with one to five named images and Biodynamic Calendar palettes
 - distraction-free Scenery view with temporary season previews and one-click return to the calendar

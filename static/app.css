@@ -3117,3 +3117,25 @@ body[class*="theme-"] .settings-pane-heading p {
     transition: none;
   }
 }
+
+.language-region-setting {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--theme-border, #dce7df);
+}
+
+.language-region-setting label {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+
+.language-region-setting select,
+.language-region-setting button {
+  min-height: 44px;
+}
