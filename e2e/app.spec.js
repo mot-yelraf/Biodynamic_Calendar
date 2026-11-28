@@ -435,7 +435,7 @@ test('renders a successful month and exercises navigation, notes, plantings, and
   await expect.poll(() => plantingWrites.length).toBe(1);
   expect(plantingWrites[0].name).toBe('Lettuce');
 
-  await page.getByRole('button', { name: '→' }).click();
+  await page.getByRole('button', { name: 'Next month' }).click();
   await expect(page.locator('#monthLabel')).toHaveText('October 2026');
 
   for (const width of [1280, 390]) {
@@ -447,7 +447,7 @@ test('renders a successful month and exercises navigation, notes, plantings, and
       ]);
       await expect(page.locator('#monthLabel')).toHaveText('September 2026');
       await expect(page.locator('#calendar .bio-day')).toHaveCount(42);
-      await page.getByRole('button', { name: '→' }).click();
+      await page.getByRole('button', { name: 'Next month' }).click();
       await expect(page.locator('#monthLabel')).toHaveText('October 2026');
     }
   }
@@ -455,5 +455,80 @@ test('renders a successful month and exercises navigation, notes, plantings, and
     await page.locator(selector).focus();
     await Promise.all([page.waitForEvent('load'), page.keyboard.press(key)]);
     await expect(page.locator('#monthLabel')).toHaveText('September 2026');
+  }
+});
+
+test('localizes live calendar text and saves language in Location', async ({ browser, baseURL }) => {
+  const french = await browser.newContext({ locale: 'fr-FR', timezoneId: 'UTC' });
+  const spanish = await browser.newContext({ locale: 'es-MX', timezoneId: 'UTC' });
+  await french.addInitScript(() => { window.print = () => {}; });
+  const frPage = await french.newPage();
+  const esPage = await spanish.newPage();
+  const url = baseURL || 'http://127.0.0.1:8766';
+  const initialPage = await french.request.get(url);
+  const initialMode = (await initialPage.text()).match(/data-language-mode="(system|english)"/)?.[1] || 'system';
+  const setLanguageMode = (mode) => french.request.post(url + '/api/language', { data: { language_mode: mode } });
+  try {
+    if (initialMode === 'english') await setLanguageMode('system');
+    for (const page of [frPage, esPage]) {
+      await page.route('**/api/calendar', (route) => route.fulfill({ json: successfulMonth() }));
+      await page.route('**/api/calendar-range?**', (route) => route.fulfill({ json: { ok: true, months: [] } }));
+      await page.route('**/api/daily-summary?**', (route) => route.fulfill({ json: {
+        ok: true,
+        summary: 'Biodynamic Hints\nSuggestion: prioritize actual plant health, irrigation status, weather, and disease pressure over calendar timing.',
+        summary_sections: [[
+          'Biodynamic Hints',
+          'Suggestion: prioritize actual plant health, irrigation status, weather, and disease pressure over calendar timing.',
+          {
+            text: 'Plant Plan: {plant} reaches its expected harvest date on the selected day. {alignment}',
+            values: { plant: 'My Brandywine', alignment: {
+              text: 'Use the configured crop timing as the practical anchor.', values: {},
+            } },
+          },
+        ]],
+        sun: { sunrise: '07:24', sunset: '18:29', daylight_minutes: 664 },
+      } }));
+    }
+
+    await Promise.all([frPage.goto(url), esPage.goto(url)]);
+    await expect(frPage.locator('html')).toHaveAttribute('lang', 'fr-CA');
+    await expect(esPage.locator('html')).toHaveAttribute('lang', 'es-419');
+    await expect(frPage.locator('#monthLabel')).toHaveText('septembre 2026');
+    await expect(esPage.locator('#monthLabel')).toHaveText('septiembre de 2026');
+    await expect(frPage.locator('#selectedSunrise')).toHaveText('7:24');
+    await expect(frPage.locator('#selectedSunset')).toHaveText('18:29');
+    await expect(frPage.locator('#dailySummary')).toContainText('Donnez la priorité');
+    await expect(frPage.locator('#dailySummary')).toContainText('My Brandywine');
+
+    const [report] = await Promise.all([
+      frPage.waitForEvent('popup'),
+      frPage.getByRole('link', { name: 'Ouvrir le rapport mensuel pour l’imprimer' }).click(),
+    ]);
+    await expect(report.locator('html')).toHaveAttribute('lang', 'fr-CA');
+    await expect(report.getByRole('heading', { name: 'Calendrier biodynamique — septembre 2026' })).toBeVisible();
+    await expect(report.getByRole('button', { name: 'Imprimer le rapport' })).toBeVisible();
+    await report.close();
+
+    for (const width of [1440, 390, 320]) {
+      await frPage.setViewportSize({ width, height: 900 });
+      await expect(frPage.locator('.day-inspector')).toBeVisible();
+      expect(await frPage.locator('.inspector-head').evaluate((header) => (
+        header.scrollWidth <= header.clientWidth
+      ))).toBeTruthy();
+    }
+    await frPage.getByRole('button', { name: 'Ouvrir les paramètres' }).click();
+    const locationPane = frPage.locator('[data-pane="location"]');
+    const language = locationPane.getByLabel('Langue et région');
+    await expect(language).toHaveValue('system');
+    expect(await locationPane.evaluate((pane) => pane.scrollWidth <= pane.clientWidth)).toBeTruthy();
+    await language.selectOption('english');
+    await locationPane.getByRole('button', { name: 'Enregistrer la langue' }).click();
+    await expect(frPage.locator('html')).toHaveAttribute('lang', 'en-US');
+    await expect(frPage.locator('#selectedSunrise')).toHaveText('7:24 AM');
+    await esPage.reload();
+    await expect(esPage.locator('html')).toHaveAttribute('lang', 'en-US');
+  } finally {
+    await setLanguageMode(initialMode);
+    await Promise.all([french.close(), spanish.close()]);
   }
 });

@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ display.language }}">
+{% set t = display.translate %}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Biodynamic Calendar Report</title>
+  <title>{{ t("Biodynamic Calendar Report") }}</title>
   <link rel="icon" href="/bd-calendar-favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css?v={{ app_version }}">
   <style>
@@ -16,10 +17,11 @@
   </style>
 </head>
 <body>
-  <div class="print-window-toolbar"><button type="button" id="printWindowBtn">Print Report</button></div>
+  <div class="print-window-toolbar"><button type="button" id="printWindowBtn">{{ t("Print Report") }}</button></div>
   <main class="page">
     <section id="stagedPrintReport" class="print-report" aria-live="polite"></section>
   </main>
+  <script id="bd-display-locale" type="application/json">{{ display.bootstrap()|tojson }}</script>
   <script type="module" src="/static/print_report.js?v={{ app_version }}"></script>
 </body>
 </html>

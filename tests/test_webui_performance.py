@@ -166,10 +166,10 @@ def test_daily_summary_endpoint_reuses_disk_cache_after_restart(monkeypatch, tmp
 
     def fake_summary(summary_date, *, config, crop_stage=None, plantings=None):
         calls.append(summary_date)
-        return f"Biodynamic Hints\nSuggestion: {summary_date.isoformat()}"
+        return [["Biodynamic Hints", f"Suggestion: {summary_date.isoformat()}"]]
 
     monkeypatch.setattr(app_module, "store", store)
-    monkeypatch.setattr(app_module, "get_daily_summary", fake_summary)
+    monkeypatch.setattr(app_module, "_daily_summary_sections", fake_summary)
 
     first_client = TestClient(app_module.create_app())
     first_resp = first_client.get("/api/daily-summary?day=2026-06-14")
@@ -384,10 +384,10 @@ def test_bd_hint_month_request_budget_is_bounded(monkeypatch):
     def fake_summary(summary_date, *, config, crop_stage=None, plantings=None):
         calls.append(summary_date)
         assert plantings and plantings[0]["name"] == "Tomato"
-        return f"Biodynamic Hints\nSuggestion: {summary_date.isoformat()}"
+        return [["Biodynamic Hints", f"Suggestion: {summary_date.isoformat()}"]]
 
     monkeypatch.setattr(app_module, "store", FakeStore())
-    monkeypatch.setattr(app_module, "get_daily_summary", fake_summary)
+    monkeypatch.setattr(app_module, "_daily_summary_sections", fake_summary)
 
     client = TestClient(app_module.create_app())
     started = time.perf_counter()
