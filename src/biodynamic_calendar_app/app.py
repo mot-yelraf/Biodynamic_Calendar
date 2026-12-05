@@ -750,7 +750,10 @@ def create_app(
         content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
         if content_type != "application/json":
             return JSONResponse({"error": "invalid_content_type"}, status_code=415)
-        await asyncio.to_thread(archives.save_settings, body)
+        try:
+            await asyncio.to_thread(archives.save_settings, body)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=422)
         archives.notify_settings_changed()
         return await asyncio.to_thread(archives.status)
 

@@ -59,8 +59,10 @@ The FastAPI server checks saved schedules in the calendar location’s time zone
 The server writes JSON snapshots of the location-local date’s Summary and the
 saved planning data. Auto-Archive refreshes the current day’s snapshot after
 data changes and rolls up completed weeks into ZIP files. It removes daily
-source files only after publishing and validating the ZIP. Archive settings and
-SFTP transfer receipts are stored beside the daily and weekly folders.
+source files only after publishing and validating the ZIP. Optional destinations
+copy the completed ZIP to a host folder or use SFTP. A folder copy is verified
+before it is published under the weekly filename. Archive settings and copy
+receipts are stored beside the daily and weekly folders.
 
 ## Storage
 

@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "एक SFTP URL दर्ज करें जैसे sftp://user@host/path बिना पासवर्ड के।",
   "Could not save data settings.": "डेटा सेटिंग्स को बचाने में सक्षम नहीं है।",
   "Set a calendar location before backing up.": "बैकअप करने से पहले एक कैलेंडर स्थान सेट करें।",
-  "Could not create a backup.": "कोई बैकअप नहीं बनाया जा सकता।"
+  "Could not create a backup.": "कोई बैकअप नहीं बनाया जा सकता।",
+  "Weekly Archive Destination": "साप्ताहिक संग्रह का गंतव्य",
+  "Destination": "गंतव्य",
+  "Local only": "केवल स्थानीय",
+  "Synced folder": "सिंक किया गया फ़ोल्डर",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "कैलेंडर चलाने वाले कंप्यूटर पर एक फ़ोल्डर चुनें। आपका सिंक ऐप प्रतियाँ अपलोड करेगा।",
+  "Folder path on the calendar computer": "कैलेंडर वाले कंप्यूटर पर फ़ोल्डर का पथ",
+  "Choose Folder": "फ़ोल्डर चुनें",
+  "Weekly copies include your saved plantings and notes.": "साप्ताहिक प्रतियों में आपके सहेजे गए रोपण और नोट शामिल हैं।",
+  "Copied to folder": "फ़ोल्डर में कॉपी किया गया",
+  "A different file in the synced folder has the same name as a weekly archive.": "सिंक किए गए फ़ोल्डर में एक अलग फ़ाइल का नाम साप्ताहिक संग्रह जैसा है।",
+  "Folder copy failed. The calendar will retry.": "फ़ोल्डर में कॉपी नहीं हो सकी। कैलेंडर फिर कोशिश करेगा।",
+  "Could not open the folder picker.": "फ़ोल्डर चुनने वाली विंडो नहीं खुल सकी।",
+  "Enter an absolute folder path on the calendar computer.": "कैलेंडर वाले कंप्यूटर पर फ़ोल्डर का पूरा पथ दर्ज करें।",
+  "Choose a folder outside the calendar’s local archive directory.": "कैलेंडर की स्थानीय संग्रह निर्देशिका के बाहर का फ़ोल्डर चुनें।"
 }

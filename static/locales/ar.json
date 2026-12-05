@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "أدخل عنوان URL SFTP مثل sftp://user@host/path دون كلمة مرور.",
   "Could not save data settings.": "لا يمكن حفظ إعدادات البيانات.",
   "Set a calendar location before backing up.": "حدد موقع التقويم قبل النسخ الاحتياطي.",
-  "Could not create a backup.": "لا يمكن إنشاء نسخة احتياطية."
+  "Could not create a backup.": "لا يمكن إنشاء نسخة احتياطية.",
+  "Weekly Archive Destination": "وجهة الأرشيف الأسبوعي",
+  "Destination": "الوجهة",
+  "Local only": "محلي فقط",
+  "Synced folder": "مجلد متزامن",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "اختر مجلدًا على الكمبيوتر الذي يشغّل التقويم. يرفع تطبيق المزامنة النسخ.",
+  "Folder path on the calendar computer": "مسار المجلد على كمبيوتر التقويم",
+  "Choose Folder": "اختيار مجلد",
+  "Weekly copies include your saved plantings and notes.": "تتضمن النسخ الأسبوعية المزروعات والملاحظات المحفوظة.",
+  "Copied to folder": "نُسخ إلى المجلد",
+  "A different file in the synced folder has the same name as a weekly archive.": "يوجد ملف مختلف في المجلد المتزامن يحمل اسم أحد الأرشيفات الأسبوعية.",
+  "Folder copy failed. The calendar will retry.": "تعذّر النسخ إلى المجلد. سيحاول التقويم مرة أخرى.",
+  "Could not open the folder picker.": "تعذّر فتح نافذة اختيار المجلد.",
+  "Enter an absolute folder path on the calendar computer.": "أدخل المسار المطلق للمجلد على كمبيوتر التقويم.",
+  "Choose a folder outside the calendar’s local archive directory.": "اختر مجلدًا خارج مجلد الأرشيف المحلي للتقويم."
 }

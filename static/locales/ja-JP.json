@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "パスワードなしで sftp://user@host/path のような SFTP URL を入力します。",
   "Could not save data settings.": "データ設定を保存することはできません。",
   "Set a calendar location before backing up.": "バックアップする前にカレンダーの位置を設定します。",
-  "Could not create a backup.": "バックアップを作ることはできませんでした。"
+  "Could not create a backup.": "バックアップを作ることはできませんでした。",
+  "Weekly Archive Destination": "週次アーカイブの保存先",
+  "Destination": "保存先",
+  "Local only": "ローカルのみ",
+  "Synced folder": "同期フォルダ",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "カレンダーを実行するコンピューターのフォルダを選択してください。同期アプリがコピーをアップロードします。",
+  "Folder path on the calendar computer": "カレンダーを実行するコンピューター上のフォルダパス",
+  "Choose Folder": "フォルダを選択",
+  "Weekly copies include your saved plantings and notes.": "週次コピーには保存した栽培記録とメモが含まれます。",
+  "Copied to folder": "フォルダにコピー済み",
+  "A different file in the synced folder has the same name as a weekly archive.": "同期フォルダに週次アーカイブと同じ名前の別のファイルがあります。",
+  "Folder copy failed. The calendar will retry.": "フォルダへのコピーに失敗しました。カレンダーが再試行します。",
+  "Could not open the folder picker.": "フォルダ選択ダイアログを開けませんでした。",
+  "Enter an absolute folder path on the calendar computer.": "カレンダーを実行するコンピューター上のフォルダの絶対パスを入力してください。",
+  "Choose a folder outside the calendar’s local archive directory.": "カレンダーのローカルアーカイブディレクトリの外にあるフォルダを選択してください。"
 }

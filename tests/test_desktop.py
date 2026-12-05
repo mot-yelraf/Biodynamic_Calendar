@@ -99,6 +99,7 @@ def _fake_webview(calls: list) -> tuple[SimpleNamespace, SimpleNamespace]:
     window = SimpleNamespace(
         events=SimpleNamespace(shown=FakeEvent()),
         native=SimpleNamespace(Icon=None),
+        expose=lambda *functions: None,
     )
 
     def create_window(*args, **kwargs):
@@ -107,6 +108,7 @@ def _fake_webview(calls: list) -> tuple[SimpleNamespace, SimpleNamespace]:
 
     webview = SimpleNamespace(
         create_window=create_window,
+        FOLDER_DIALOG=20,
         start=lambda *args, **kwargs: calls.append(("start", args, kwargs)),
     )
     return webview, window
@@ -512,3 +514,29 @@ def test_macos_icon_callback_sets_application_icon(
     desktop.set_macos_app_icon()
 
     assert calls == [("load", str(desktop.DESKTOP_ICON_PATH)), ("set", icon)]
+
+
+def test_archive_folder_picker_only_exposes_loopback_and_checks_origin(tmp_path):
+    base_url = "http://127.0.0.1:8765/"
+    calls = []
+    exposed = []
+
+    def choose(dialog_type):
+        calls.append(dialog_type)
+        return (str(tmp_path),)
+
+    window = SimpleNamespace(
+        expose=exposed.append,
+        get_current_url=lambda: base_url,
+        create_file_dialog=choose,
+    )
+    desktop._archive_folder_picker(window, "http://calendar.example:8765/", 20)
+    assert not exposed
+    desktop._archive_folder_picker(window, base_url, 20)
+    picker = exposed.pop()
+    assert picker() == str(tmp_path)
+    window.get_current_url = lambda: "http://127.0.0.1:8766/"
+    assert picker() is None
+    window.get_current_url = lambda: "https://example.com/"
+    assert picker() is None
+    assert calls == [20]

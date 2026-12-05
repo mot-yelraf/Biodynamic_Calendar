@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "Voer een SFTP URL zoals sftp://user@host/path in zonder wachtwoord.",
   "Could not save data settings.": "Kan geen gegevensinstellingen opslaan.",
   "Set a calendar location before backing up.": "Stel een kalenderlocatie vast voordat u back-up maakt.",
-  "Could not create a backup.": "Ik kon geen backup maken."
+  "Could not create a backup.": "Ik kon geen backup maken.",
+  "Weekly Archive Destination": "Bestemming van weekarchieven",
+  "Destination": "Bestemming",
+  "Local only": "Alleen lokaal",
+  "Synced folder": "Gesynchroniseerde map",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "Kies een map op de kalendercomputer. Je synchronisatie-app uploadt de kopieën.",
+  "Folder path on the calendar computer": "Mappad op de kalendercomputer",
+  "Choose Folder": "Map kiezen",
+  "Weekly copies include your saved plantings and notes.": "De weekkopieën bevatten je opgeslagen aanplantingen en notities.",
+  "Copied to folder": "Naar map gekopieerd",
+  "A different file in the synced folder has the same name as a weekly archive.": "In de gesynchroniseerde map staat een ander bestand met dezelfde naam als een weekarchief.",
+  "Folder copy failed. The calendar will retry.": "Kopiëren naar de map is mislukt. De kalender probeert het opnieuw.",
+  "Could not open the folder picker.": "De mapkiezer kon niet worden geopend.",
+  "Enter an absolute folder path on the calendar computer.": "Voer een absoluut mappad op de kalendercomputer in.",
+  "Choose a folder outside the calendar’s local archive directory.": "Kies een map buiten de lokale archiefmap van de kalender."
 }

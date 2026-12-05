@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "输入一个 SFTP URL 如 sftp://user@host/path 没有密码。",
   "Could not save data settings.": "无法保存数据设置。",
   "Set a calendar location before backing up.": "在备份之前设置日历位置。",
-  "Could not create a backup.": "无法创建备份。"
+  "Could not create a backup.": "无法创建备份。",
+  "Weekly Archive Destination": "每周归档存储位置",
+  "Destination": "存储位置",
+  "Local only": "仅本地",
+  "Synced folder": "同步文件夹",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "请选择日历所在计算机上的文件夹。同步应用会上传副本。",
+  "Folder path on the calendar computer": "日历所在计算机上的文件夹路径",
+  "Choose Folder": "选择文件夹",
+  "Weekly copies include your saved plantings and notes.": "每周副本包含您保存的种植记录和备注。",
+  "Copied to folder": "已复制到文件夹",
+  "A different file in the synced folder has the same name as a weekly archive.": "同步文件夹中有一个不同的文件与某个每周归档同名。",
+  "Folder copy failed. The calendar will retry.": "复制到文件夹失败。日历将重试。",
+  "Could not open the folder picker.": "无法打开文件夹选择器。",
+  "Enter an absolute folder path on the calendar computer.": "请输入日历所在计算机上文件夹的绝对路径。",
+  "Choose a folder outside the calendar’s local archive directory.": "请选择日历本地归档目录之外的文件夹。"
 }

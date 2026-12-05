@@ -159,3 +159,105 @@ def test_archive_api_manual_backup_and_download(archive_service):
     response = client.put("/api/archives/settings", json={"auto_archive": True})
     assert response.json()["settings"]["auto_archive"] is True
     assert ArchiveService(archive_service.store, archive_service.store.root).load_settings().auto_archive is True
+
+
+def test_legacy_sftp_settings_are_migrated_and_receipt_remains_valid(archive_service, monkeypatch):
+    service = archive_service
+    service.save_settings(ArchiveSettings(auto_archive=True))
+    service.maintain_local(MONDAY.replace(hour=6))
+    service.maintain_local(MONDAY)
+    service.settings_path.write_text(json.dumps({
+        "auto_archive": True, "sftp_enabled": True, "sftp_url": "sftp://backup.example/archives",
+    }))
+
+    monkeypatch.setattr(archives, "_copy_archive", lambda *_: None)
+    assert service.load_settings().destination == "sftp"
+    service.copy_pending()
+    assert service.status()["weekly"][0]["copied"] is True
+    assert service.status()["settings"]["sftp_enabled"] is True
+
+
+def test_synced_folder_retries_missing_directory_and_preserves_local_archives(archive_service, tmp_path):
+    service = archive_service
+    service.save_settings(ArchiveSettings(auto_archive=True))
+    service.maintain_local(MONDAY.replace(hour=6))
+    service.maintain_local(MONDAY)
+    local = service.file_for_download("Biodynamic-Calendar-Archive-2026-11-30-to-2026-12-06.zip")
+    folder = tmp_path / "Cloud Drive" / "Calendar Archives"
+    service.save_settings(ArchiveSettings(destination="folder", synced_folder=str(folder)))
+
+    with pytest.raises(FileNotFoundError):
+        service.copy_pending()
+    assert not folder.exists()
+    assert local.is_file()
+    assert not service.status()["weekly"][0]["copied"]
+
+    folder.mkdir(parents=True)
+    service.copy_pending()
+    copy = folder / local.name
+    assert copy.read_bytes() == local.read_bytes()
+    assert list(folder.iterdir()) == [copy]
+    assert service.status()["weekly"][0]["copied"] is True
+    stamp = copy.stat().st_mtime_ns
+    restarted = ArchiveService(service.store, service.store.root)
+    restarted.transfers_path.unlink()
+    restarted.copy_pending()
+    assert copy.stat().st_mtime_ns == stamp
+    assert restarted.status()["weekly"][0]["copied"] is True
+    assert restarted.status()["daily"] == ["Biodynamic-Calendar-Backup-2026-12-07.json"]
+
+
+def test_synced_folder_preserves_conflicting_archive_and_copies_other_weeks(archive_service, tmp_path):
+    service = archive_service
+    service.weekly.mkdir(parents=True)
+    older = service.weekly / "Biodynamic-Calendar-Archive-2026-11-23-to-2026-11-29.zip"
+    newer = service.weekly / "Biodynamic-Calendar-Archive-2026-11-30-to-2026-12-06.zip"
+    older.write_bytes(b"older archive")
+    newer.write_bytes(b"newer archive")
+    folder = tmp_path / "Cloud Drive"
+    folder.mkdir()
+    conflict = folder / older.name
+    conflict.write_bytes(b"already copied by another calendar")
+    service.save_settings(ArchiveSettings(destination="folder", synced_folder=str(folder)))
+    with pytest.raises(archives.FolderCopyConflict):
+        service.copy_pending()
+    assert conflict.read_bytes() == b"already copied by another calendar"
+    assert older.read_bytes() == b"older archive"
+    assert (folder / newer.name).read_bytes() == newer.read_bytes()
+    assert service.status()["weekly"] == [
+        {"name": newer.name, "copied": True}, {"name": older.name, "copied": False},
+    ]
+
+
+def test_synced_folder_discards_unverified_copy(tmp_path, monkeypatch):
+    archive = tmp_path / "source.zip"
+    archive.write_bytes(b"expected bytes")
+    folder = tmp_path / "destination"
+    folder.mkdir()
+
+    def damaged_copy(source, stage):
+        stage.write(b"wrong bytes")
+
+    monkeypatch.setattr(archives.shutil, "copyfileobj", damaged_copy)
+    with pytest.raises(OSError, match="did not match"):
+        archives._copy_to_folder(archive, folder)
+    assert not list(folder.iterdir())
+    assert archive.read_bytes() == b"expected bytes"
+
+
+def test_archive_api_checks_synced_folder_and_retains_sftp_settings(archive_service, tmp_path):
+    app = import_module("biodynamic_calendar_app.app").create_app(archive_service.store)
+    client = TestClient(app)
+    endpoint = "/api/archives/settings"
+    assert client.put(endpoint, json={"destination": "folder", "synced_folder": "relative"}).status_code == 422
+    assert client.put(endpoint, json={
+        "destination": "folder", "synced_folder": str(archive_service.weekly),
+    }).status_code == 422
+    settings = {
+        "destination": "folder",
+        "synced_folder": str(tmp_path / "Synced Backup"),
+        "sftp_url": "sftp://backup.example/calendar",
+    }
+    response = client.put(endpoint, json=settings)
+    assert response.status_code == 200
+    assert response.json()["settings"] == {"auto_archive": False, "sftp_enabled": False, **settings}

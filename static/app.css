@@ -3229,8 +3229,16 @@ html[dir="rtl"] :is([name="timezone_name"], input[type="number"], input[type="ti
   margin: 0;
 }
 
-.data-columns input[name="sftp_url"] {
+.data-columns :is(input[name="sftp_url"], input[name="synced_folder"], select) {
   min-width: 0;
+}
+
+#archiveChooseFolder {
+  margin-top: 10px;
+}
+
+#archiveSftpOptions {
+  margin-top: 10px;
 }
 
 .archive-files {

@@ -1,11 +1,14 @@
-"""Daily calendar snapshots, weekly ZIP archives, and optional SFTP copies."""
+"""Daily snapshots, weekly ZIP archives, and optional archive destinations."""
 
 from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
+import ctypes
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
+import errno
+import hashlib
 import ipaddress
 import json
 import logging
@@ -14,7 +17,9 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+from typing import Literal
 from urllib.parse import unquote, urlsplit
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 from zoneinfo import ZoneInfo
@@ -73,6 +78,8 @@ class ArchiveSettings(BaseModel):
 
     auto_archive: bool = False
     sftp_enabled: bool = False
+    destination: Literal["local", "folder", "sftp"] | None = None
+    synced_folder: str = Field(default="", max_length=4096)
     sftp_url: str = Field(default="", max_length=512)
 
     @field_validator("sftp_url")
@@ -82,11 +89,36 @@ class ArchiveSettings(BaseModel):
             parse_sftp_destination(value)
         return value
 
+    @field_validator("synced_folder")
+    @classmethod
+    def absolute_synced_folder(cls, value: str) -> str:
+        if not value:
+            return value
+        try:
+            folder = Path(value).expanduser()
+            if folder.is_absolute() and not any(ord(char) < 32 or ord(char) == 127 for char in value):
+                return str(folder)
+        except RuntimeError:
+            pass
+        raise ValueError("Enter an absolute folder path on the calendar computer.")
+
     @model_validator(mode="after")
     def destination_required(self) -> ArchiveSettings:
+        # Existing settings used only the SFTP switch.
+        if self.destination is None:
+            self.destination = "sftp" if self.sftp_enabled else "local"
+        self.sftp_enabled = self.destination == "sftp"
         if self.sftp_enabled and not self.sftp_url:
             raise ValueError("Enter an SFTP URL such as sftp://user@host/path without a password.")
+        if self.destination == "folder" and not self.synced_folder:
+            raise ValueError("Enter an absolute folder path on the calendar computer.")
         return self
+
+    @property
+    def copy_target(self) -> str:
+        if self.destination == "folder":
+            return self.synced_folder
+        return self.sftp_url if self.destination == "sftp" else ""
 
 
 def _batch_quote(value: str) -> str:
@@ -111,6 +143,62 @@ def _copy_archive(path: Path, destination: SftpDestination) -> None:
         input=commands.encode("utf-8"), capture_output=True, timeout=90, check=True,
         creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
     )
+
+
+class FolderCopyConflict(FileExistsError):
+    """A name in the destination already belongs to a different file."""
+
+
+def _publish_folder_copy(source: Path, destination: Path) -> None:
+    """Publish the verified file atomically, preserving any existing destination."""
+    if os.name == "nt":
+        source.rename(destination)
+        return
+    if sys.platform == "darwin":
+        # renamex_np supports an atomic no-overwrite rename on macOS volumes.
+        rename_exclusive = ctypes.CDLL(None, use_errno=True).renamex_np
+        rename_exclusive.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+        rename_exclusive.restype = ctypes.c_int
+        if rename_exclusive(os.fsencode(source), os.fsencode(destination), 0x00000004) == 0:
+            return
+        error = ctypes.get_errno()
+        if error not in (errno.ENOTSUP, errno.EINVAL):
+            raise OSError(error, os.strerror(error), str(destination))
+    # A link publishes the completed file without replacing any existing name.
+    os.link(source, destination)
+
+
+def _digest(path: Path) -> bytes:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").digest()
+
+
+def _copy_to_folder(archive: Path, directory: Path) -> None:
+    destination = directory / archive.name
+    original_digest = _digest(archive)
+    if destination.exists() or destination.is_symlink():
+        if not destination.is_symlink() and destination.is_file() and _digest(destination) == original_digest:
+            return
+        raise FolderCopyConflict(destination)
+
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=directory, prefix=".bd-calendar-", suffix=".tmp", delete=False) as stage:
+            temporary = Path(stage.name)
+            with archive.open("rb") as source:
+                shutil.copyfileobj(source, stage)
+            stage.flush()
+            os.fsync(stage.fileno())
+        if _digest(temporary) != original_digest:
+            raise OSError("Synced folder copy did not match the local archive")
+        try:
+            _publish_folder_copy(temporary, destination)
+        except FileExistsError as exc:
+            if destination.is_symlink() or not destination.is_file() or _digest(destination) != original_digest:
+                raise FolderCopyConflict(destination) from exc
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def _week_start(day: date) -> date:
@@ -142,6 +230,7 @@ class ArchiveService:
         self._local_wake = asyncio.Event()
         self._upload_wake = asyncio.Event()
         self._upload_failed = False
+        self._folder_conflict = False
 
     def load_settings(self) -> ArchiveSettings:
         try:
@@ -151,13 +240,22 @@ class ArchiveService:
         except (OSError, ValueError) as exc:
             raise StorageReadError("Could not read archive settings.") from exc
 
+    def _folder_destination(self, path: str, *, strict: bool) -> Path:
+        directory = Path(path).resolve(strict=strict)
+        if directory.is_relative_to(self.root.resolve()):
+            raise ValueError("Choose a folder outside the calendar’s local archive directory.")
+        return directory
+
     def save_settings(self, settings: ArchiveSettings) -> None:
+        if settings.destination == "folder":
+            self._folder_destination(settings.synced_folder, strict=False)
         with self._lock:
             self.root.mkdir(parents=True, exist_ok=True)
             _write_json_atomic(self.settings_path, settings.model_dump(mode="json"))
 
     def notify_settings_changed(self) -> None:
         self._upload_failed = False
+        self._folder_conflict = False
         self.notify_data_changed()
         self._upload_wake.set()
 
@@ -194,16 +292,17 @@ class ArchiveService:
         except FileNotFoundError:
             return {}
 
-    def _receipt(self, archive: Path, url: str) -> list[str | int]:
+    def _receipt(self, archive: Path, target: str) -> list[str | int]:
         stat = archive.stat()
-        return [url, stat.st_size, stat.st_mtime_ns]
+        return [target, stat.st_size, stat.st_mtime_ns]
 
     def status(self) -> dict:
         with self._lock:
             settings = self.load_settings()
-            transfers = self._transfers() if settings.sftp_enabled else {}
+            target = settings.copy_target
+            transfers = self._transfers() if target else {}
             archives = [
-                {"name": path.name, "copied": transfers.get(path.name) == self._receipt(path, settings.sftp_url)}
+                {"name": path.name, "copied": transfers.get(path.name) == self._receipt(path, target)}
                 for path in self._weekly_files()
             ]
             return {
@@ -212,6 +311,7 @@ class ArchiveService:
                 "weekly": archives,
                 "sftp_available": shutil.which("sftp") is not None,
                 "upload_failed": self._upload_failed,
+                "folder_conflict": self._folder_conflict,
             }
 
     def _write_backup(self, config: BiodynamicConfig, now: datetime, *, force: bool = False) -> Path:
@@ -302,20 +402,32 @@ class ArchiveService:
     def copy_pending(self) -> None:
         with self._lock:
             settings = self.load_settings()
-            if not settings.sftp_enabled:
+            target = settings.copy_target
+            if not target:
                 return
             transfers = self._transfers()
-            pending = [(archive, self._receipt(archive, settings.sftp_url)) for archive in reversed(self._weekly_files())]
-        destination = parse_sftp_destination(settings.sftp_url)
+            pending = [(archive, self._receipt(archive, target)) for archive in reversed(self._weekly_files())]
+        directory = self._folder_destination(target, strict=False) if settings.destination == "folder" else None
+        sftp = parse_sftp_destination(target) if directory is None else None
+        conflict = None
         for archive, receipt in pending:
             if transfers.get(archive.name) == receipt:
                 continue
             if self.load_settings() != settings:
                 return
-            _copy_archive(archive, destination)
+            try:
+                if directory is not None:
+                    _copy_to_folder(archive, directory)
+                elif sftp is not None:
+                    _copy_archive(archive, sftp)
+            except FolderCopyConflict as exc:
+                conflict = exc
+                continue
             with self._lock:
                 transfers[archive.name] = receipt
                 _write_json_atomic(self.transfers_path, transfers)
+        if conflict is not None:
+            raise conflict
 
     async def run(self) -> None:
         async with asyncio.TaskGroup() as group:
@@ -342,9 +454,15 @@ class ArchiveService:
             try:
                 await asyncio.to_thread(self.copy_pending)
                 self._upload_failed = False
+                self._folder_conflict = False
+            except FolderCopyConflict:
+                self._upload_failed = True
+                self._folder_conflict = True
+                LOGGER.warning("Skipped a weekly archive because a different file has the same name in the synced folder")
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
                 self._upload_failed = True
-                LOGGER.exception("Could not copy weekly calendar archives by SFTP")
+                self._folder_conflict = False
+                LOGGER.exception("Could not copy weekly calendar archives")
             try:
                 await asyncio.wait_for(self._upload_wake.wait(), 300)
             except TimeoutError:

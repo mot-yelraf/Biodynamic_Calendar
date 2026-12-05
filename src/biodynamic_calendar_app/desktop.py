@@ -11,6 +11,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -420,6 +421,22 @@ def set_windows_app_icon(window: Any) -> None:
         print(f"BD Calendar could not set its Windows app icon: {exc}", file=sys.stderr)
 
 
+def _archive_folder_picker(window: Any, base_url: str, dialog_type: int) -> None:
+    """Expose a native folder dialog for the loopback calendar page."""
+    origin = urlsplit(base_url)
+    if origin.scheme not in ("http", "https") or origin.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        return
+
+    def choose_archive_folder() -> str | None:
+        current = urlsplit(window.get_current_url() or "")
+        if (current.scheme, current.netloc) != (origin.scheme, origin.netloc):
+            return None
+        selected = window.create_file_dialog(dialog_type)
+        return selected[0] if selected else None
+
+    window.expose(choose_archive_folder)
+
+
 def main() -> int:
     """Start or attach to BD Calendar and open its native desktop window."""
     if relaunch_with_macos_app_identity():
@@ -483,6 +500,7 @@ def main() -> int:
             frameless=False,
             confirm_close=True,
         )
+        _archive_folder_picker(window, base_url, webview.FOLDER_DIALOG)
         if sys.platform == "darwin":
             window.events.shown += set_macos_app_icon
             webview.start()
