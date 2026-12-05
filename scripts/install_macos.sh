@@ -58,6 +58,11 @@ case "$APP_DIR" in
     ;;
 esac
 
+if [[ ! -x /usr/bin/say || ! -x /usr/bin/afplay ]]; then
+  printf 'Biodynamic Calendar requires the built-in macOS say and afplay commands.\n' >&2
+  exit 1
+fi
+
 mkdir -p "$APP_DIR" "$APP_DIR/src" "$APP_DIR/static" "$APP_DIR/templates" "$APP_DIR/scripts"
 if [[ "$SOURCE_DIR" != "$APP_DIR" ]]; then
   cp "$SOURCE_DIR/Biodynamic_Calendar.py" "$APP_DIR/Biodynamic_Calendar.py"

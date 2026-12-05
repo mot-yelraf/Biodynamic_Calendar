@@ -71,16 +71,18 @@ ipconfig getifaddr en0
 ## Linux
 
 On Debian, Ubuntu, and Raspberry Pi OS, install the native GTK/WebKit packages
-used by pywebview:
+used by pywebview and the system speech and playback tools:
 
 ```bash
-sudo apt install python3 python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+sudo apt install python3 python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 espeak-ng alsa-utils
 ```
 
 ```bash
 ./scripts/install_linux.sh
 ~/Biodynamic_Calendar/run_bd_calendar_gui.sh
 ```
+
+The Linux installer requires `espeak-ng` and one of `pw-play`, `paplay`, or `aplay`. Scheduled announcements use the audio session of the account running the calendar.
 
 The installer prefers the desktop's native folder browser and creates
 `Biodynamic_Calendar` beneath the selected location, defaulting to
@@ -206,6 +208,8 @@ hostname -I
 
 ## Windows PowerShell
 
+The installer installs eSpeak NG through WinGet if needed. If WinGet is unavailable, install the appropriate Windows MSI first. [eSpeak NG releases](https://github.com/espeak-ng/espeak-ng/releases)
+
 ```powershell
 ./scripts/install_windows.ps1
 C:\Users\<name>\Biodynamic_Calendar\run_bd_calendar_gui.cmd
@@ -233,6 +237,28 @@ ipconfig
 
 If another device cannot connect, check the operating system firewall for Python
 or the selected port.
+
+## Speech on macOS
+
+The macOS installer checks for the built-in `/usr/bin/say` and `/usr/bin/afplay` commands. If **Test Voice** reports that a voice is unavailable, download a matching voice in System Settings under **Accessibility** → **Read & Speak** (called **Spoken Content** on some macOS versions).
+
+## Archive Files and Optional SFTP
+
+Daily backups and weekly ZIP archives live in `~/.biodynamic_calendar/archives/daily/`
+and `~/.biodynamic_calendar/archives/weekly/`. Use **Settings → Data** to download them.
+Weekly ZIP archives replace the individual daily files after successful creation.
+
+SFTP copying uses the OpenSSH client on the calendar computer. macOS includes
+the client. On Debian and Ubuntu, it is available in `openssh-client`. On Windows,
+enable **OpenSSH Client** under Optional Features if it is missing.
+[Microsoft OpenSSH setup](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse)
+
+Under the account that runs the calendar server, configure an SSH key that can
+write to the destination and add the verified server host key to that account’s
+`known_hosts`. In **Settings → Data**, enter the SFTP URL with the absolute
+remote directory. For a custom port, use a URL such as
+`sftp://garden@backup.example:2222/calendar`. SFTP is optional and uses
+noninteractive key authentication, so the same setup works for unattended backups.
 
 ## Uninstall
 

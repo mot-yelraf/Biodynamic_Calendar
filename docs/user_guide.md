@@ -27,7 +27,7 @@ The usual installed launchers are:
 - macOS or Linux: `~/Biodynamic_Calendar/run_bd_calendar_gui.sh`
 - Windows: `C:\Users\<name>\Biodynamic_Calendar\run_bd_calendar_gui.cmd`
 
-The header shows **Biodynamic Calendar**, the local date and time, then **Report**, **Settings**, and **Scenery** on a separate row. Open **Settings** to see the application version beside its Biodynamic Calendar title and the active coordinates under **Location**. The displayed time and all calendar boundaries use the configured timezone, which may differ from the timezone of the device viewing the page.
+The header shows **Biodynamic Calendar**, the local date and time, then a row with a settings gear, megaphone, scenery image, and printer, in that order. Open **Settings** to see the application version beside its Biodynamic Calendar title and the active coordinates under **Location**. The displayed time and all calendar boundaries use the configured timezone, which may differ from the timezone of the device viewing the page.
 
 ## Quickstart
 
@@ -45,10 +45,12 @@ The desktop dashboard has an astronomy area across the top, the month calendar b
 
 ### Header Controls
 
-- **Report** prepares the displayed month as a print-friendly report and opens it in a new browser tab or window.
-- **Date and time** use the configured timezone.
-- **Settings** opens the Location and Appearance dialog.
-- **Scenery** hides the working panels and displays the current seasonal valley background.
+Hover over an icon to see what it does.
+
+- The **settings gear** opens Settings with Location, Appearance, Language & Voice, and Data.
+- The **megaphone** plays all enabled announcements through the calendar host.
+- The **scenery image** displays the current seasonal valley background.
+- The **printer** opens a print-friendly report for the displayed month.
 
 ### Moon Now and Lunar Cycle
 
@@ -200,13 +202,34 @@ Latitude, longitude, and timezone must describe the same place. An incorrect tim
 
 Automatic detection first tries IP geolocation and may fall back to compatible Sensorius settings or the system timezone city. IP-based results are approximate; verify all three fields after detection.
 
-#### Language & Region
+### Language & Voice
 
-In **Settings → Location**, choose **System** or **English (US)**, then select **Save Language**. System is the default and follows the viewing browser or desktop webview. English (US) uses US English and US date, time, and number formats. The saved mode applies to the installation. In System mode, two viewers can see different languages at the same time.
+In **Settings → Language & Voice**, choose **System** or **English (US)**, then select **Save Language & Voice**. System is the default and follows the viewing browser or desktop webview. English (US) uses US English and US date, time, and number formats. The saved mode applies to the installation. In System mode, two viewers can see different languages at the same time.
 
-Biodynamic Calendar includes US English, Canadian French, and Latin American Spanish. For example, a French preference from France uses the French catalog with France’s regional formats. Other languages use English text and, when the browser supports the preferred region, its regional formats.
+Biodynamic Calendar includes US English, Modern Standard Arabic, Brazilian Portuguese, Canadian French, Dutch, German, Hindi, Italian, Japanese, Latin American Spanish, Polish, Simplified Chinese, and Ukrainian. Arabic uses a right-to-left interface. For example, a French preference from France uses the French catalog with France’s regional formats. Unsupported language preferences, including Traditional Chinese, use English text. The browser can still apply the requested regional formats.
 
 The dashboard and monthly report use the selected formatting conventions. The configured calendar timezone determines the time of local events. Dates follow the Gregorian calendar, and planting names and notes display as entered.
+
+Choose **Female** or **Male** and select **Test Voice** to hear a sample on the device viewing Settings. Select **Save Language & Voice** to apply the choice. In System mode, scheduled speech uses the browser language of the person who last saved Language & Voice. On macOS, available voices depend on installed system voices for that language. Choose **Off** to pause all scheduled speech.
+
+#### Announcements
+
+1. In **Language & Voice**, select **Add Announcement**.
+2. Name the announcement, set its time, and choose the days of the week.
+3. Choose what to announce. You can select Moon Attributes, Planetary Aspects, Moon Phase, Moonrise and Moonset, and the day’s Summary. The spoken summary omits saved plantings and notes.
+4. New announcements start disabled. Check **Enabled** on an announcement’s title row, then select **Save Announcements** to activate it. Clear **Enabled** to pause it or select **Remove Announcement** to delete it, then save.
+
+Select the dashboard’s **megaphone** to play every enabled announcement immediately in saved order. The megaphone becomes available when at least one enabled announcement is saved. Scheduled announcements use the calendar location’s time zone and the computer running the calendar’s audio output. The calendar server needs to be running at the scheduled time. Its browser window can be closed.
+
+**Announce Selected Date** is a permanent option in the Announcements list. Enable it and select **Save Announcements**. With a voice selected, clicking or pressing Enter on a date in the monthly calendar reads that day’s biodynamic guidance through the host. The spoken guidance leaves out the Summary’s **Astral details**.
+
+### Data
+
+Open **Settings → Data** and select **Back Up Now** to save a snapshot of today’s Summary and all saved plantings and notes. Each date has one JSON backup, which reflects the most recent saved state for that day. Select a filename to download it.
+
+Turn on **Auto-Archive** and select **Save Data Settings** to capture a daily backup and refresh it when saved data changes. At the end of Sunday in the calendar’s time zone, the app puts the completed Monday–Sunday week’s backups into a dated ZIP. It removes the individual daily files after the ZIP is verified and saved. If the app is stopped at the end of the week, it archives the available backups the next time it runs.
+
+To copy weekly ZIP files off the calendar computer, enable **Copy weekly archives by SFTP**, enter a destination such as `sftp://garden@backup.example/calendar`, and save. The ZIP stays available locally after copying. The **Data** pane shows which archives have been copied to the configured destination.
 
 ### Appearance
 
@@ -266,7 +289,7 @@ These iPhone screenshots show how the dashboard and Settings can look in portrai
 
 ### Read and Navigate the Dashboard
 
-The title and date stay above the **Report**, **Settings**, and **Scenery** controls. Tap a control with your finger; no mouse or hover action is needed. The version number is inside Settings, beside **Biodynamic Calendar**.
+The title and date stay above the dashboard icons. Tap an icon to open its control. The version number is inside Settings, beside **Biodynamic Calendar**.
 
 - **Scroll vertically** to move through the stacked astronomy panels, month calendar, and selected-day details. A phone shows less at once, so controls and information may be farther down the page.
 - In **Lunar Calendar**, tap **Local** or **Ref** to change the Moon drawing's orientation. The screenshot shows Moon Now above the previous and upcoming phase rows. Tap elsewhere in the lunar panel to open the 29-day Sun/Moon view; use that dialog's close button to return.

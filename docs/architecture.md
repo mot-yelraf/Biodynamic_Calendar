@@ -20,7 +20,7 @@
    private virtual environment, binding to `0.0.0.0:8765` by default.
 2. Pywebview opens the loopback URL in a native 1600 × 1000 window; browser
    clients on the trusted LAN can use the same server.
-3. The local config file stores coordinates, timezone, seasonal appearance, and the language mode.
+3. The local config file stores coordinates, timezone, seasonal appearance, language and voice preferences, and scheduled announcements.
 4. The web app requests `/api/calendar?month=YYYY-MM`.
 5. The app serves a matching same-day calendar/astral cache entry when one exists.
 6. On a cache miss, the library produces the requested month or range payload and the app stores it on disk.
@@ -46,7 +46,21 @@ Timestamps use the calendar’s configured timezone.
 The daily summary API returns English text and structured source messages.
 Both come from the same locale-independent cached calculation. The browser
 translates the structured messages at display time, including in reports.
-Catalogs live under `static/locales/` and ship with the static assets.
+The twelve translation catalogs live under `static/locales/` alongside the built-in
+English source text. The dashboard, report, and announcement generator use the
+bundled catalogs with locally calculated calendar and astronomy data.
+
+## Announcements
+
+The FastAPI server checks saved schedules in the calendar location’s time zone. It records each queued occurrence in the local config file to avoid duplicate playback after a restart or during the repeated hour when daylight saving time ends. Speech is generated locally from calendar data using macOS Say or eSpeak NG. A playback worker sends scheduled audio to the server’s audio output.
+
+## Data archives
+
+The server writes JSON snapshots of the location-local date’s Summary and the
+saved planning data. Auto-Archive refreshes the current day’s snapshot after
+data changes and rolls up completed weeks into ZIP files. It removes daily
+source files only after publishing and validating the ZIP. Archive settings and
+SFTP transfer receipts are stored beside the daily and weekly folders.
 
 ## Storage
 

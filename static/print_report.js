@@ -15,6 +15,7 @@ if (key) {
       target.innerHTML = report.html;
       document.title = String(report.title || t("Biodynamic Calendar Report"));
       if (typeof report.language === "string") document.documentElement.lang = report.language;
+      if (report.direction === "rtl" || report.direction === "ltr") document.documentElement.dir = report.direction;
       reportLoaded = true;
     }
   } catch (err) {

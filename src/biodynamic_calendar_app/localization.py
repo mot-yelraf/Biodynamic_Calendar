@@ -9,7 +9,20 @@ from pathlib import Path
 DEFAULT_LOCALE = "en-US"
 LANGUAGE_MODES = ("system", "english")
 CATALOG_PATH = Path(__file__).resolve().parents[2] / "static" / "locales"
-CATALOGS = {"es": "es-419", "fr": "fr-CA"}
+CATALOGS = {
+    "ar": "ar",
+    "de": "de-DE",
+    "es": "es-419",
+    "fr": "fr-CA",
+    "hi": "hi-IN",
+    "it": "it-IT",
+    "ja": "ja-JP",
+    "nl": "nl-NL",
+    "pl": "pl-PL",
+    "pt": "pt-BR",
+    "uk": "uk-UA",
+    "zh": "zh-Hans-CN",
+}
 _PREFERENCE = re.compile(
     r"(?P<language>[a-z]{2,8})(?:-(?P<script>[a-z]{4}))?"
     r"(?:-(?P<region>[a-z]{2}|[0-9]{3}))?"
@@ -29,6 +42,10 @@ def _catalog(language: str) -> dict[str, str]:
 class DisplayLocale:
     language: str = DEFAULT_LOCALE
     region: str = DEFAULT_LOCALE
+
+    @property
+    def direction(self) -> str:
+        return "rtl" if self.language == "ar" else "ltr"
 
     def translate(self, message: str) -> str:
         return _catalog(self.language).get(message, message)
@@ -57,11 +74,11 @@ def resolve_display_locale(mode: str, accept_language: str) -> DisplayLocale:
         return DisplayLocale()
     _, preference = max(preferences, key=lambda item: item[0])
     base = preference["language"].lower()
+    script = (preference["script"] or "").title()
+    region = (preference["region"] or "").upper()
     language = CATALOGS.get(base, DEFAULT_LOCALE)
-    if preference["region"]:
-        tag = [base]
-        if preference["script"]:
-            tag.append(preference["script"].title())
-        tag.append(preference["region"].upper())
-        return DisplayLocale(language, "-".join(tag))
+    if base == "zh" and (script == "Hant" or (not script and region in {"HK", "MO", "TW"})):
+        language = DEFAULT_LOCALE
+    if region or script:
+        return DisplayLocale(language, "-".join(part for part in (base, script, region) if part))
     return DisplayLocale(language, language)

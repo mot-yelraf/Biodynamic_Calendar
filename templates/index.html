@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ display.language }}">
+<html lang="{{ display.language }}" dir="{{ display.direction }}">
 {% set t = display.translate %}
 <head>
   <meta charset="utf-8">
@@ -20,16 +20,30 @@
           <span id="headerDate">{{ t("Today") }}</span>
         </div>
         <div class="header-meta header-actions">
-          <a id="printBtn" class="header-report" href="/report" target="_blank" rel="noopener" aria-label="{{ t("Open monthly report for printing") }}">{{ t("Report") }} <span class="print-icon" aria-hidden="true">&#128424;&#65038;</span></a>
-          <span aria-hidden="true">&middot;</span>
-          <button type="button" class="settings-trigger" data-open-settings aria-label="{{ t("Open Settings") }}">{{ t("Settings") }} <span class="settings-gear" aria-hidden="true">&#9881;</span></button>
-          <span aria-hidden="true">&middot;</span>
-          <button type="button" class="scenery-trigger" data-open-scenery aria-label="{{ t("View seasonal scenery") }}">
-            {{ t("Scenery") }}
-            <svg class="scenery-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M3 19V5h18v14H3Zm2-2h14V7H5v10Zm1-1 3.6-4.1 2.5 2.7 2.1-2.2L18 16H6Zm8.6-5.8a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4Z"/>
+          <button type="button" class="header-action settings-trigger" data-open-settings aria-label="{{ t("Open Settings") }}" title="{{ t("Open Settings") }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m9.2 3-.7 3.1-1.8 1-3-.9-2 3.5L4 12l-2.3 2.3 2 3.5 3-.9 1.8 1 .7 3.1h4l.7-3.1 1.8-1 3 .9 2-3.5-2.3-2.3 2.3-2.3-2-3.5-3 .9-1.8-1-.7-3.1z" transform="translate(.8 0)"/>
+              <circle cx="12" cy="12" r="3"/>
             </svg>
           </button>
+          {% set can_announce = announcements|selectattr("enabled")|list %}
+          <button id="playAnnouncements" type="button" class="header-action" aria-label="{{ t("Play all enabled announcements") }}" title="{{ t("Play all enabled announcements" if can_announce else "No enabled announcements.") }}"{% if not can_announce %} disabled{% endif %}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 10v4h4l10 4V6L7 10H3Zm4 4 2 6h3l-2-5m10-5 2-2m-2 4h2m-2 2 2 2"/>
+            </svg>
+          </button>
+          <button type="button" class="header-action scenery-trigger" data-open-scenery aria-label="{{ t("View seasonal scenery") }}" title="{{ t("View seasonal scenery") }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <rect x="3" y="5" width="18" height="14" rx="1"/>
+              <path d="m6 16 4-4 3 3 2-2 3 3"/>
+              <circle cx="15.5" cy="9" r="1"/>
+            </svg>
+          </button>
+          <a id="printBtn" class="header-action" href="/report" target="_blank" rel="noopener" aria-label="{{ t("Open monthly report for printing") }}" title="{{ t("Open monthly report for printing") }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M7 8V3h10v5M7 17H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-3M7 14h10v7H7zm10-3h1"/>
+            </svg>
+          </a>
         </div>
       </div>
     </header>
@@ -273,7 +287,7 @@
             <input name="id" type="hidden">
             <div class="planting-grid">
               <label>{{ t("Plant") }}<input name="name" type="text" placeholder="{{ t("Tomato") }}" required></label>
-              <label>{{ t("Variety") }}<input name="variety" type="text" placeholder="{{ t("Brandywine") }}"></label>
+              <label>{{ t("Variety") }}<input name="variety" type="text" placeholder="Brandywine"></label>
               <label>{{ t("Focus") }}
                 <select name="plant_part">
                   <option value="">{{ t("Auto") }}</option>
@@ -328,6 +342,8 @@
           <nav class="settings-tabs" aria-label="{{ t("Settings sections") }}" role="tablist" aria-orientation="vertical">
             <button type="button" class="settings-tab is-active" data-settings-pane="location" role="tab" aria-selected="true">{{ t("Location") }}</button>
             <button type="button" class="settings-tab" data-settings-pane="appearance" role="tab" aria-selected="false">{{ t("Appearance") }}</button>
+            <button type="button" class="settings-tab" data-settings-pane="language-voice" role="tab" aria-selected="false">{{ t("Language & Voice") }}</button>
+            <button type="button" class="settings-tab" data-settings-pane="data" role="tab" aria-selected="false">{{ t("Data") }}</button>
           </nav>
           <p id="status" class="settings-status" aria-live="polite">{{ t("Save changes within each section.") }}</p>
           <img class="settings-studio-logo" src="/static/peace-hill-studios-512.png" alt="Peace Hill Studios" width="512" height="512">
@@ -346,14 +362,113 @@
                 <button type="submit" id="saveLocationBtn"><span class="button-label">{{ t("Save Location") }}</span><span class="button-spinner" aria-hidden="true"></span></button>
               </div>
             </form>
-            <form id="languageForm" class="language-region-setting" data-language-mode="{{ language_mode }}">
-              <label>{{ t("Language & Region") }}
-                <select name="language_mode">
-                  <option value="system" {% if language_mode == 'system' %}selected{% endif %}>{{ t("System") }}</option>
-                  <option value="english" {% if language_mode == 'english' %}selected{% endif %}>English (US)</option>
-                </select>
-              </label>
-              <button type="submit" class="secondary-btn">{{ t("Save Language") }}</button>
+          </section>
+          <section class="settings-pane" data-pane="language-voice" hidden>
+            <form id="languageForm" class="settings-form" data-language-mode="{{ language_mode }}" data-voice="{{ voice }}">
+              <div class="settings-field-grid language-voice-grid">
+                <label>{{ t("Language & Region") }}
+                  <select name="language_mode">
+                    <option value="system" {% if language_mode == 'system' %}selected{% endif %}>{{ t("System") }}</option>
+                    <option value="english" {% if language_mode == 'english' %}selected{% endif %}>English (US)</option>
+                  </select>
+                </label>
+                <label>{{ t("Voice") }}
+                  <select name="voice">
+                    {% for value, label in [('none', 'Off'), ('female', 'Female'), ('male', 'Male')] %}
+                    <option value="{{ value }}" {% if voice == value %}selected{% endif %}>{{ t(label) }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+              </div>
+              <div class="settings-pane-actions">
+                <button type="button" id="previewVoice" class="secondary-btn">{{ t("Test Voice") }}</button>
+                <button type="submit">{{ t("Save Language & Voice") }}</button>
+              </div>
+            </form>
+            <form id="announcementsForm" class="settings-form announcements-form" data-limit="{{ max_announcements }}">
+              <div class="settings-pane-heading">
+                <div><h3>{{ t("Announcements") }}</h3><p>{{ t("Schedules use the calendar location’s time zone and play through the calendar host’s audio output.") }}</p></div>
+              </div>
+              <section id="selectedDateAnnouncement" class="announcement-card" aria-labelledby="selectedDateAnnouncementTitle">
+                <div class="announcement-title">
+                  <div>
+                    <strong id="selectedDateAnnouncementTitle">{{ t("Announce Selected Date") }}</strong>
+                    <p>{{ t("Read the biodynamic guidance when you select a date in the monthly calendar.") }}</p>
+                  </div>
+                  <label class="announcement-check">
+                    <input id="selectedDateAnnouncementEnabled" name="selected_date_enabled" type="checkbox" aria-describedby="selectedDateAnnouncementTitle"{% if selected_date_enabled %} checked{% endif %}>{{ t("Enabled") }}
+                  </label>
+                </div>
+              </section>
+              <div id="announcementList"></div>
+              <div class="settings-pane-actions">
+                <button type="button" id="addAnnouncement" class="secondary-btn">{{ t("Add Announcement") }}</button>
+                <button type="submit">{{ t("Save Announcements") }}</button>
+              </div>
+            </form>
+            <template id="announcementTemplate">
+              <div class="announcement-card">
+                <div class="announcement-title">
+                  <button type="button" class="announcement-toggle secondary-btn" aria-expanded="false">
+                    <span aria-hidden="true" class="announcement-caret">▸</span>
+                    <strong data-announcement-name></strong>
+                    <span data-announcement-time></span>
+                  </button>
+                  <label class="announcement-check"><input type="checkbox" name="enabled">{{ t("Enabled") }}</label>
+                </div>
+                <div class="announcement-fields" hidden>
+                  <div class="settings-field-grid">
+                    <label>{{ t("Name") }}<input name="name" type="text" maxlength="80" required></label>
+                    <label>{{ t("Time") }}<input name="time" type="time" required></label>
+                  </div>
+                  <fieldset class="announcement-choices">
+                    <legend>{{ t("Days of the week") }}</legend>
+                    <div>
+                      {% for label in announcement_weekdays %}
+                      <label class="announcement-check"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}">{{ t(label) }}</label>
+                      {% endfor %}
+                    </div>
+                  </fieldset>
+                  <fieldset class="announcement-choices">
+                    <legend>{{ t("What to announce") }}</legend>
+                    <div>
+                      {% for value, label in announcement_actions.items() %}
+                      <label class="announcement-check"><input type="checkbox" name="actions" value="{{ value }}">{{ t(label) }}</label>
+                      {% endfor %}
+                    </div>
+                  </fieldset>
+                  <button type="button" class="announcement-remove secondary-btn">{{ t("Remove Announcement") }}</button>
+                </div>
+              </div>
+            </template>
+          </section>
+          <section class="settings-pane" data-pane="data" hidden>
+            <form id="archiveForm" class="settings-form">
+              <div class="settings-field-grid data-columns">
+                <section aria-labelledby="archiveLocalTitle">
+                  <h3 id="archiveLocalTitle">{{ t("Local Backups") }}</h3>
+                  <label class="data-check"><input name="auto_archive" type="checkbox" disabled>{{ t("Auto-Archive") }}</label>
+                  <p>{{ t("Save the daily Summary, plantings, and notes. At the end of Sunday, a ZIP archive replaces the past week’s daily backups.") }}</p>
+                  <button type="button" id="archiveBackupNow" class="secondary-btn" disabled>{{ t("Back Up Now") }}</button>
+                  <h4>{{ t("Weekly Archives") }}</h4>
+                  <ul id="archiveWeeklyList" class="archive-files"></ul>
+                  <h4>{{ t("Daily Backups") }}</h4>
+                  <ul id="archiveDailyList" class="archive-files"></ul>
+                </section>
+                <section aria-labelledby="archiveSftpTitle">
+                  <h3 id="archiveSftpTitle">{{ t("SFTP") }}</h3>
+                  <label class="data-check"><input name="sftp_enabled" type="checkbox" disabled>{{ t("Copy weekly archives by SFTP") }}</label>
+                  <p>{{ t("SFTP copies include your saved plantings and notes.") }}</p>
+                  <label>{{ t("SFTP server and directory") }}
+                    <input name="sftp_url" type="url" maxlength="512" placeholder="sftp://user@host/path" dir="ltr" disabled>
+                  </label>
+                  <p>{{ t("Use an SSH key and a trusted host configured on the calendar computer.") }}</p>
+                  <p id="archiveSftpStatus" role="status"></p>
+                </section>
+              </div>
+              <div class="settings-pane-actions">
+                <button type="submit" disabled>{{ t("Save Data Settings") }}</button>
+              </div>
             </form>
           </section>
           <section class="settings-pane" data-pane="appearance" hidden>
@@ -442,9 +557,12 @@
   </section>
 
   <script id="bd-calendar-bootstrap" type="application/json">{{ plantings|tojson }}</script>
+  <script id="announcements-data" type="application/json">{{ announcements|tojson }}</script>
   <script id="custom-themes-data" type="application/json">{{ custom_themes|tojson }}</script>
   <script id="theme-palettes-data" type="application/json">{{ theme_palettes|tojson }}</script>
   <script id="bd-display-locale" type="application/json">{{ display.bootstrap()|tojson }}</script>
+  <script type="module" src="/static/announcements.js?v={{ app_version }}"></script>
+  <script type="module" src="/static/archives.js?v={{ app_version }}"></script>
   <script type="module" src="/static/app.js?v={{ app_version }}"></script>
 </body>
 </html>

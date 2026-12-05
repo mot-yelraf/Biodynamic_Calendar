@@ -1673,7 +1673,9 @@ function stageCurrentMonthReport() {
     report.innerHTML = buildPrintReport(payload, hints);
     const title = t("{month} Biodynamic Calendar", { month: formatMonth(state.month, t("Selected Month")) });
     const key = `bd-calendar-report-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    window.localStorage.setItem(key, JSON.stringify({ title, html: report.innerHTML, language: document.documentElement.lang }));
+    window.localStorage.setItem(key, JSON.stringify({
+      title, html: report.innerHTML, language: document.documentElement.lang, direction: document.documentElement.dir,
+    }));
     printButton.href = `/report?key=${encodeURIComponent(key)}`;
   } catch (err) {
     return false;
@@ -1853,7 +1855,10 @@ document.querySelectorAll("[data-open-settings]").forEach((button) => {
     savedThemePreference = document.body.dataset.themePreference || savedThemePreference;
     savedResolvedTheme = Array.from(document.body.classList).find((name) => name.startsWith("theme-"))?.slice(6) || savedResolvedTheme;
     const languageForm = document.getElementById("languageForm");
+    languageForm.reset();
     languageForm.elements.language_mode.value = languageForm.dataset.languageMode;
+    languageForm.elements.voice.value = languageForm.dataset.voice;
+    languageForm.elements.voice.dispatchEvent(new Event("change"));
     activateSettingsPane("location");
     settingsDialog?.showModal();
   });
@@ -1904,33 +1909,6 @@ sceneryCloseButton?.addEventListener("click", closeSceneryView);
 
 sceneryView?.addEventListener("click", (event) => {
   if (event.target === sceneryView) closeSceneryView();
-});
-
-document.getElementById("languageForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const mode = form.elements.language_mode.value;
-  const button = form.querySelector("button");
-  const status = document.getElementById("status");
-  button.disabled = true;
-  try {
-    const response = await fetch("/api/language", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({language_mode: mode}),
-    });
-    const payload = await response.json();
-    if (!response.ok || !payload.ok) throw new Error("Language save failed");
-    if (payload.language_mode !== form.dataset.languageMode) {
-      window.location.reload();
-      return;
-    }
-    status.textContent = t("Language saved.");
-  } catch (error) {
-    status.textContent = t("Failed to save language.");
-  } finally {
-    button.disabled = false;
-  }
 });
 
 document.getElementById("appearanceForm")?.addEventListener("submit", async (event) => {
