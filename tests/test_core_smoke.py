@@ -315,7 +315,7 @@ def test_app_startup_logs_version(monkeypatch, caplog):
         return SimpleNamespace(config=object())
 
     async def run_lifespan():
-        async with app_module._lifespan(object()):
+        async with app_module._lifespan(app_module.FastAPI()):
             pass
 
     monkeypatch.setattr(app_module, "_project_version", lambda: "v0.test")
@@ -343,7 +343,7 @@ def test_app_shutdown_cancels_location_retry(monkeypatch):
             raise
 
     async def run_lifespan():
-        async with app_module._lifespan(object()):
+        async with app_module._lifespan(app_module.FastAPI()):
             await asyncio.sleep(0)
 
     monkeypatch.setattr(app_module, "_bootstrap_astral_location", fake_bootstrap_astral_location)

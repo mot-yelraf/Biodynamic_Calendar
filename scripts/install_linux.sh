@@ -93,6 +93,17 @@ case "$APP_DIR" in
     ;;
 esac
 
+if ! command -v espeak-ng >/dev/null 2>&1; then
+  printf 'Install eSpeak NG with your package manager before running this installer (Debian/Ubuntu: sudo apt install espeak-ng).\n' >&2
+  exit 1
+fi
+if ! command -v pw-play >/dev/null 2>&1 &&
+   ! command -v paplay >/dev/null 2>&1 &&
+   ! command -v aplay >/dev/null 2>&1; then
+  printf 'Install pw-play, paplay, or aplay for scheduled announcements (Debian/Ubuntu: sudo apt install alsa-utils).\n' >&2
+  exit 1
+fi
+
 mkdir -p "$APP_DIR" "$APP_DIR/src" "$APP_DIR/static" "$APP_DIR/templates" "$APP_DIR/scripts"
 if [[ "$SOURCE_DIR" != "$APP_DIR" ]]; then
   cp "$SOURCE_DIR/Biodynamic_Calendar.py" "$APP_DIR/Biodynamic_Calendar.py"

@@ -1950,6 +1950,8 @@ def _daily_summary_sections(
     crop_stage: str | None = None,
     plant_state: dict | None = None,
     plantings: list[dict[str, object]] | None = None,
+    astral: dict[str, object] | None = None,
+    guidance_only: bool = False,
 ) -> list[list[str | Message]]:
     resolved = _require_config(config)
     payload = get_biodynamic_payload(summary_date, config=resolved)
@@ -1958,7 +1960,14 @@ def _daily_summary_sections(
         None,
     )
 
-    astral = get_astro_payload(config=resolved, target_date=summary_date, include_graphs=False)
+    guidance = _hint_messages_for_day(
+        biodynamic_day, crop_stage=crop_stage, plant_state=plant_state, plantings=plantings,
+    )
+    if guidance_only:
+        return [guidance]
+
+    if astral is None:
+        astral = get_astro_payload(config=resolved, target_date=summary_date, include_graphs=False)
     day_lines: list[str | Message] = [
         "Selected Day",
         Message("Date: {date}", date=Value("date", summary_date.isoformat(),
@@ -2082,7 +2091,7 @@ def _daily_summary_sections(
             influence_lines.append(Message("Flags: {flags}", flags=Value("labels", ", ".join(map(str, flags)))))
 
     return [
-        _hint_messages_for_day(biodynamic_day, crop_stage=crop_stage, plant_state=plant_state, plantings=plantings),
+        guidance,
         day_lines,
         influence_lines,
         astral_lines,

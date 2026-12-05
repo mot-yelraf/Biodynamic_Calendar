@@ -35,7 +35,9 @@ For illustrated setup and operating instructions, see the
 - iPhone and Android Home Screen shortcuts using the Biodynamic Calendar app icon
 - auto-detect location from saved Astral settings, IP geolocation, or system timezone city fallback
 - palette-matched Settings dialog with Location, seasonal Appearance choices, and Peace Hill Studios artwork
-- System or US English display mode in Settings → Location, with bundled French and Spanish translations
+- System or US English display mode in Settings → Language & Voice, with 13 bundled interface languages
+- scheduled spoken announcements for calendar and astronomy data, with local macOS Say or eSpeak NG voices
+- daily backups and weekly ZIP archives for summaries, plantings, and notes, with optional SFTP copies
 - four matching valley themes for Spring, Summer, Autumn, and Winter, with optional automatic seasonal switching
 - local custom theme collections with one to five named images and Biodynamic Calendar palettes
 - distraction-free Scenery view with temporary season previews and one-click return to the calendar
@@ -114,7 +116,7 @@ The window automatically fits smaller displays.
 Install the GTK/WebKit runtime first on Debian, Ubuntu, or Raspberry Pi OS:
 
 ```bash
-sudo apt install python3 python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+sudo apt install python3 python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 espeak-ng alsa-utils
 ```
 
 Then install and launch:

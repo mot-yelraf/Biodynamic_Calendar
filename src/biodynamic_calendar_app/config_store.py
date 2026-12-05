@@ -15,9 +15,11 @@ from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from astral import geocoder
+from pydantic import ValidationError
 
 from biodynamic_calendar import BiodynamicConfig
 from biodynamic_calendar.core import CALCULATION_IMPLEMENTATION_VERSION
+from .announcements import Announcement, AnnouncementList, VoiceSettings
 from .localization import normalize_language_mode
 from .theme_manager import is_custom_theme_selection
 from .storage_validation import (
@@ -148,6 +150,12 @@ class CalendarStore(Protocol):
     def load_plantings(self) -> list[dict[str, object]]: ...
     def save_planting(self, raw: dict[str, object]) -> dict[str, object]: ...
     def delete_planting(self, planting_id: str) -> bool: ...
+    def load_language_mode(self) -> str: ...
+    def save_language_mode(self, mode: object, *, voice: VoiceSettings | None = None) -> str: ...
+    def load_announcement_settings(self) -> tuple[VoiceSettings, list[Announcement]]: ...
+    def load_selected_date_announcement(self) -> bool: ...
+    def save_announcements(self, settings: AnnouncementList) -> bool: ...
+    def claim_announcement(self, rule: Announcement, local: datetime, zone: str) -> bool: ...
 
 
 def _valid_timezone_name(value: object) -> str | None:
@@ -614,13 +622,57 @@ class ConfigStore:
         raw = self._read_raw_config() or {}
         return normalize_language_mode(raw.get("language_mode"))
 
-    def save_language_mode(self, mode: object) -> str:
+    def save_language_mode(self, mode: object, *, voice: VoiceSettings | None = None) -> str:
         normalized = normalize_language_mode(mode)
         with self._store_lock:
             raw = self._read_raw_config() or {}
             raw["language_mode"] = normalized
+            if voice is not None:
+                raw["announcement_voice"] = voice.model_dump()
             self._write_raw_config(raw)
         return normalized
+
+    def load_announcement_settings(self) -> tuple[VoiceSettings, list[Announcement]]:
+        raw = self._read_raw_config() or {}
+        try:
+            voice = VoiceSettings.model_validate(raw.get("announcement_voice", {}))
+            rules = AnnouncementList(announcements=raw.get("announcements", [])).announcements
+        except ValidationError as exc:
+            raise StorageReadError("Announcement settings have an invalid format.") from exc
+        return voice, rules
+
+    def load_selected_date_announcement(self) -> bool:
+        raw = self._read_raw_config() or {}
+        return raw.get("selected_date_announcement") is True
+
+    def save_announcements(self, settings: AnnouncementList) -> bool:
+        with self._store_lock:
+            raw = self._read_raw_config() or {}
+            raw["announcements"] = settings.model_dump(mode="json")["announcements"]
+            if settings.selected_date_enabled is not None:
+                raw["selected_date_announcement"] = settings.selected_date_enabled
+            claims = raw.get("announcement_claims", {})
+            if isinstance(claims, dict):
+                raw["announcement_claims"] = {
+                    str(rule.id): claims[str(rule.id)] for rule in settings.announcements if str(rule.id) in claims
+                }
+            self._write_raw_config(raw)
+            return raw.get("selected_date_announcement") is True
+
+    def claim_announcement(self, rule: Announcement, local: datetime, zone: str) -> bool:
+        occurrence = f"{local:%Y-%m-%d %H:%M} {zone}"
+        with self._store_lock:
+            raw = self._read_raw_config() or {}
+            claims = raw.get("announcement_claims")
+            if not isinstance(claims, dict):
+                claims = {}
+            rule_id = str(rule.id)
+            if claims.get(rule_id) == occurrence:
+                return False
+            claims[rule_id] = occurrence
+            raw["announcement_claims"] = claims
+            self._write_raw_config(raw)
+            return True
 
     def save_appearance_theme(self, theme: object) -> str:
         normalized = _normalize_appearance_theme(theme)
@@ -776,6 +828,9 @@ class ConfigStore:
             payload["appearance_theme"] = _normalize_appearance_theme(previous_raw.get("appearance_theme"))
             if "language_mode" in previous_raw:
                 payload["language_mode"] = normalize_language_mode(previous_raw["language_mode"])
+            for key in ("announcement_voice", "announcements", "announcement_claims", "selected_date_announcement"):
+                if key in previous_raw:
+                    payload[key] = previous_raw[key]
             if altitude is not None:
                 payload["altitude"] = round(float(altitude), 2)
             self._write_raw_config(payload)
@@ -812,6 +867,9 @@ class ConfigStore:
             }
             if "language_mode" in previous_raw:
                 payload["language_mode"] = normalize_language_mode(previous_raw["language_mode"])
+            for key in ("announcement_voice", "announcements", "announcement_claims", "selected_date_announcement"):
+                if key in previous_raw:
+                    payload[key] = previous_raw[key]
             self._write_raw_config(payload)
             if previous_location is not None:
                 try:

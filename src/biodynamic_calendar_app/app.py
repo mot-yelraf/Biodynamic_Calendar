@@ -5,6 +5,8 @@ import hashlib
 import json
 import logging
 import math
+import subprocess
+import wave
 import tomllib
 from collections.abc import Callable
 from contextlib import asynccontextmanager
@@ -16,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, ConfigDict, Field
@@ -30,7 +32,19 @@ from biodynamic_calendar import (
 from biodynamic_calendar.core import _daily_summary_sections
 from biodynamic_calendar.summary_messages import render_summary
 
+from .announcements import (
+    ACTIONS,
+    MAX_ANNOUNCEMENTS,
+    WEEKDAYS,
+    AnnouncementList,
+    AnnouncementPlayback,
+    SelectedDatePlayback,
+    Voice,
+    VoiceSettings,
+    run_announcements,
+)
 from .app_icons import apple_touch_icon_png
+from .archives import ArchiveService, ArchiveSettings
 from .config_store import (
     APPEARANCE_THEMES,
     MAX_NOTE_LENGTH,
@@ -40,6 +54,7 @@ from .config_store import (
     create_store,
 )
 from .localization import resolve_display_locale
+from .speech import render_speech
 from .sun_info import selected_day_sun
 from .theme_manager import MAX_UPLOAD_BYTES, ThemeManager, ThemeValidationError
 
@@ -71,6 +86,13 @@ class LanguageRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     language_mode: Literal["system", "english"]
+    voice: Voice | None = None
+
+
+class SelectedDateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    day: date
 
 
 class NoteRequest(BaseModel):
@@ -404,9 +426,18 @@ async def _lifespan(app: FastAPI, *, store_backend: CalendarStore = store):
                 store_backend=store_backend,
             )
         )
+    announcement_task: asyncio.Task | None = None
+    if hasattr(store_backend, "load_announcement_settings"):
+        playback = AnnouncementPlayback()
+        announcement_task = asyncio.create_task(run_announcements(store_backend, playback))
+        app.state.announcement_playback = playback
     try:
         yield
     finally:
+        if announcement_task is not None:
+            app.state.announcement_playback = None
+            announcement_task.cancel()
+            await asyncio.gather(announcement_task, return_exceptions=True)
         if retry_task is not None and not retry_task.done():
             retry_task.cancel()
             try:
@@ -424,9 +455,15 @@ def create_app(
     @asynccontextmanager
     async def app_lifespan(app: FastAPI):
         async with _lifespan(app, store_backend=app_store):
-            yield
+            archive_task = asyncio.create_task(archives.run())
+            try:
+                yield
+            finally:
+                archive_task.cancel()
+                await asyncio.gather(archive_task, return_exceptions=True)
 
     app = FastAPI(title="Biodynamic Calendar", lifespan=app_lifespan)
+    archives = ArchiveService(app_store, getattr(app_store, "root", Path.home() / ".biodynamic_calendar"))
     active_theme_manager = theme_manager or ThemeManager(
         getattr(app_store, "root", Path.home() / ".biodynamic_calendar")
     )
@@ -493,6 +530,9 @@ def create_app(
     async def index(request: Request):
         mode = language_mode()
         display = resolve_display_locale(mode, request.headers.get("accept-language", ""))
+        loader = getattr(app_store, "load_announcement_settings", None)
+        voice, announcements = loader() if callable(loader) else (VoiceSettings(), [])
+        selected_date_loader = getattr(app_store, "load_selected_date_announcement", None)
         config = app_store.load()
         appearance_theme = _appearance_theme(active_theme_manager, app_store)
         try:
@@ -512,6 +552,12 @@ def create_app(
             {
                 "display": display,
                 "language_mode": mode,
+                "voice": voice.voice,
+                "announcements": [rule.model_dump(mode="json") for rule in announcements],
+                "announcement_actions": ACTIONS,
+                "announcement_weekdays": WEEKDAYS,
+                "max_announcements": MAX_ANNOUNCEMENTS,
+                "selected_date_enabled": selected_date_loader() if callable(selected_date_loader) else False,
                 "config": config,
                 "notes": app_store.load_notes(),
                 "plantings": _load_plantings(app_store),
@@ -666,16 +712,19 @@ def create_app(
                     {"ok": False, "reason": "location_detection_failed", "location": _location_payload(detected)},
                     status_code=503,
                 )
+            archives.notify_data_changed()
             return JSONResponse({"ok": True, "config": _config_payload(detected.config, detected), "location": _location_payload(detected)})
         if config is None:
             return JSONResponse({"error": "invalid_config", "reason": error}, status_code=400)
         app_store.save(config, source="manual")
+        archives.notify_data_changed()
         location = DetectedLocation(config=config, source="manual")
         return JSONResponse({"ok": True, "config": _config_payload(config, location), "location": _location_payload(location)})
 
     @app.post("/api/config/reset", response_class=JSONResponse)
     async def api_config_reset():
         detected = await asyncio.to_thread(app_store.reset_location)
+        archives.notify_data_changed()
         if detected is None or detected.config is None:
             return JSONResponse(
                 {"ok": False, "reason": "location_detection_failed", "location": _location_payload(detected)},
@@ -692,12 +741,116 @@ def create_app(
             }
         )
 
+    @app.get("/api/archives")
+    async def api_archive_status():
+        return JSONResponse(await asyncio.to_thread(archives.status), headers={"Cache-Control": "no-store"})
+
+    @app.put("/api/archives/settings")
+    async def api_archive_settings(request: Request, body: ArchiveSettings):
+        content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if content_type != "application/json":
+            return JSONResponse({"error": "invalid_content_type"}, status_code=415)
+        await asyncio.to_thread(archives.save_settings, body)
+        archives.notify_settings_changed()
+        return await asyncio.to_thread(archives.status)
+
+    @app.post("/api/archives/backup")
+    async def api_backup_now(request: Request):
+        content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if content_type != "application/json":
+            return JSONResponse({"error": "invalid_content_type"}, status_code=415)
+        filename = await asyncio.to_thread(archives.backup_now)
+        if filename is None:
+            return JSONResponse({"error": "location_missing"}, status_code=422)
+        return {"backup": filename, **(await asyncio.to_thread(archives.status))}
+
+    @app.get("/api/archives/files/{name}")
+    async def api_download_archive(name: str):
+        path = archives.file_for_download(name)
+        if path is None:
+            return JSONResponse({"error": "backup_not_found"}, status_code=404)
+        return FileResponse(path, filename=path.name, headers={"Cache-Control": "no-store"})
+
     @app.post("/api/language", response_class=JSONResponse)
-    async def api_language(body: LanguageRequest):
+    async def api_language(request: Request, body: LanguageRequest):
         saver = getattr(app_store, "save_language_mode", None)
         if not callable(saver):
             return JSONResponse({"ok": False, "error": "language_unavailable"}, status_code=503)
-        return JSONResponse({"ok": True, "language_mode": saver(body.language_mode)})
+        if body.voice is None:
+            return JSONResponse({"ok": True, "language_mode": saver(body.language_mode)})
+        display = resolve_display_locale("system", request.headers.get("accept-language", ""))
+        voice = VoiceSettings(voice=body.voice, locale=display.region)
+        mode = saver(body.language_mode, voice=voice)
+        return JSONResponse({"ok": True, "language_mode": mode, "voice": voice.voice})
+
+    @app.put("/api/announcements", response_class=JSONResponse)
+    async def api_announcements(body: AnnouncementList):
+        saver = getattr(app_store, "save_announcements", None)
+        if not callable(saver):
+            return JSONResponse({"ok": False, "error": "announcements_unavailable"}, status_code=503)
+        selected_date_enabled = saver(body)
+        payload = body.model_dump(mode="json")
+        return JSONResponse({"ok": True, **payload, "selected_date_enabled": selected_date_enabled})
+
+    @app.post("/api/announcements/play", status_code=202)
+    async def api_play_announcements(request: Request):
+        content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if content_type != "application/json":
+            return JSONResponse({"error": "invalid_content_type"}, status_code=415)
+        playback = getattr(app.state, "announcement_playback", None)
+        if playback is None:
+            return JSONResponse({"error": "playback_unavailable"}, status_code=503)
+        voice, rules = app_store.load_announcement_settings()
+        if voice.voice == "none":
+            return JSONResponse({"error": "voice_off"}, status_code=422)
+        enabled = [rule for rule in rules if rule.enabled]
+        if not enabled:
+            return JSONResponse({"error": "no_enabled_announcements"}, status_code=422)
+        config = app_store.load()
+        if config is None:
+            return JSONResponse({"error": "location_missing"}, status_code=422)
+        try:
+            if not playback.enqueue_manual(enabled, config):
+                return JSONResponse({"error": "playback_pending"}, status_code=409)
+        except asyncio.QueueFull:
+            return JSONResponse({"error": "playback_unavailable"}, status_code=503)
+        return {"queued": len(enabled)}
+
+    @app.post("/api/announcements/selected-date", status_code=202)
+    async def api_announce_selected_date(request: Request, body: SelectedDateRequest):
+        content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if content_type != "application/json":
+            return JSONResponse({"error": "invalid_content_type"}, status_code=415)
+        playback = getattr(app.state, "announcement_playback", None)
+        if playback is None:
+            return JSONResponse({"error": "playback_unavailable"}, status_code=503)
+        if not app_store.load_selected_date_announcement():
+            return Response(status_code=204)
+        voice, _ = app_store.load_announcement_settings()
+        config = app_store.load() if voice.voice != "none" else None
+        if config is None:
+            return Response(status_code=204)
+        try:
+            playback.queue.put_nowait(SelectedDatePlayback(config, body.day))
+        except asyncio.QueueFull:
+            return JSONResponse({"error": "playback_unavailable"}, status_code=503)
+        return {"queued": 1}
+
+    @app.post("/api/announcements/preview")
+    async def api_voice_preview(request: Request, body: LanguageRequest):
+        display = resolve_display_locale(body.language_mode, request.headers.get("accept-language", ""))
+        if body.voice in (None, "none"):
+            return JSONResponse({"error": "Select a voice to enable speech."}, status_code=400)
+        try:
+            audio = await asyncio.to_thread(
+                render_speech, display.translate("This is the Biodynamic Calendar voice."), display, body.voice,
+            )
+        except (OSError, EOFError, RuntimeError, ValueError, subprocess.TimeoutExpired, wave.Error):
+            LOGGER.exception("Could not preview the calendar voice")
+            return JSONResponse({"error": "Voice unavailable. Check the speech settings on the calendar host."},
+                                status_code=503)
+        return Response(audio, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
 
     @app.post("/api/appearance", response_class=JSONResponse)
     async def api_appearance(body: AppearanceRequest):
@@ -792,6 +945,7 @@ def create_app(
             app_store.save_note(body.day.isoformat(), body.note or "")
         except ValueError as exc:
             return JSONResponse({"error": "invalid_note", "reason": str(exc)}, status_code=400)
+        archives.notify_data_changed()
         return JSONResponse({"ok": True})
 
     @app.get("/api/plantings", response_class=JSONResponse)
@@ -804,11 +958,14 @@ def create_app(
             planting = app_store.save_planting(body.model_dump(exclude_none=True))
         except ValueError as exc:
             return JSONResponse({"error": "invalid_planting", "reason": str(exc)}, status_code=400)
+        archives.notify_data_changed()
         return JSONResponse({"ok": True, "planting": planting, "plantings": _load_plantings(app_store)})
 
     @app.delete("/api/planting/{planting_id}", response_class=JSONResponse)
     async def api_delete_planting(planting_id: str):
         deleted = app_store.delete_planting(planting_id)
+        if deleted:
+            archives.notify_data_changed()
         return JSONResponse({"ok": True, "deleted": deleted, "plantings": _load_plantings(app_store)})
 
     return app

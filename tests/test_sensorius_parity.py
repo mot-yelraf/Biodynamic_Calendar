@@ -254,12 +254,14 @@ def test_hint_lines_use_cannabis_immature_mature_harvest_stages():
 
 def test_template_includes_sun_moon_position_overlay():
     from jinja2 import Environment, FileSystemLoader
+    from biodynamic_calendar_app.announcements import ACTIONS, MAX_ANNOUNCEMENTS, WEEKDAYS
     from biodynamic_calendar_app.localization import DisplayLocale
 
     environment = Environment(loader=FileSystemLoader("templates"), autoescape=True)
     template = environment.get_template("index.html").render(
         display=DisplayLocale(), app_version="test", language_mode="system",
-        plantings=[], custom_themes=[], theme_palettes=[],
+        plantings=[], custom_themes=[], theme_palettes=[], voice="none", announcements=[],
+        announcement_actions=ACTIONS, announcement_weekdays=WEEKDAYS, max_announcements=MAX_ANNOUNCEMENTS,
     )
     javascript = Path("static/app.js").read_text(encoding="utf-8")
     report_javascript = Path("static/print_report.js").read_text(encoding="utf-8")
@@ -349,17 +351,16 @@ def test_template_includes_sun_moon_position_overlay():
     assert "class=\"loading-spinner\"" in javascript
     assert "const futureMonths = months.slice(1, 13);" in javascript
     assert "class=\"note-actions\"" in template
-    assert "id=\"printBtn\"" in template
-    assert '>Report <span class="print-icon"' in template
-    assert template.index('id="headerDate"') < template.index('id="printBtn"') < template.index('class="settings-trigger"')
+    header_order = ('id="headerDate"', 'class="header-action settings-trigger"', 'id="playAnnouncements"',
+                    'class="header-action scenery-trigger"', 'id="printBtn"')
+    positions = [template.index(control) for control in header_order]
+    assert positions == sorted(positions)
     assert 'id="settingsDialog"' in template
     assert 'data-settings-pane="location"' in template
     assert 'data-settings-pane="appearance"' in template
     assert 'value="auto"' in template
     assert 'value="winter"' in template
     assert "<strong>Winter</strong>" in template
-    assert ".settings-gear" in stylesheet
-    assert "font-size: 1.8em;" in stylesheet
     assert "/api/appearance" in javascript
     assert 'data-open-scenery' in template
     assert 'id="sceneryView"' in template

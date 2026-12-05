@@ -287,6 +287,22 @@ function Invoke-NativeStep {
     }
 }
 
+function Test-ESpeakNG {
+    if (Get-Command espeak-ng.exe -CommandType Application -ErrorAction SilentlyContinue) {
+        return $true
+    }
+    $ProgramDirs = @($env:ProgramW6432, $env:ProgramFiles, ${env:ProgramFiles(x86)})
+    if ($env:LOCALAPPDATA) {
+        $ProgramDirs += Join-Path $env:LOCALAPPDATA "Programs"
+    }
+    foreach ($ProgramDir in $ProgramDirs) {
+        if ($ProgramDir -and (Test-Path -LiteralPath (Join-Path $ProgramDir "eSpeak NG\espeak-ng.exe") -PathType Leaf)) {
+            return $true
+        }
+    }
+    return $false
+}
+
 Write-InstallHeader
 Start-Transcript -Path $InstallLog -Append -Force | Out-Null
 $script:TranscriptStarted = $true
@@ -294,6 +310,17 @@ $script:TranscriptStarted = $true
 try {
     Write-Step "Changing to project directory: $AppDir"
     Set-Location $AppDir
+
+    if (-not (Test-ESpeakNG)) {
+        $WinGet = Get-Command winget.exe -CommandType Application -ErrorAction SilentlyContinue
+        if ($WinGet) {
+            Write-Step "Installing eSpeak NG with WinGet"
+            & $WinGet.Source install --id eSpeak-NG.eSpeak-NG --exact --source winget
+        }
+        if (-not (Test-ESpeakNG)) {
+            throw "eSpeak NG is required. Install it from https://github.com/espeak-ng/espeak-ng/releases and rerun this installer."
+        }
+    }
 
     Invoke-NativeStep -Description "Creating virtual environment: $VenvDir" -FilePath "python" -Arguments @("-m", "venv", $VenvDir)
     Write-Step "Activating virtual environment: $VenvDir"
