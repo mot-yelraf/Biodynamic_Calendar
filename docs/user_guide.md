@@ -229,7 +229,9 @@ Open **Settings → Data** and select **Back Up Now** to save a snapshot of toda
 
 Turn on **Auto-Archive** and select **Save Data Settings** to capture a daily backup and refresh it when saved data changes. At the end of Sunday in the calendar’s time zone, the app puts the completed Monday–Sunday week’s backups into a dated ZIP. It removes the individual daily files after the ZIP is verified and saved. If the app is stopped at the end of the week, it archives the available backups the next time it runs.
 
-To copy weekly ZIP files off the calendar computer, enable **Copy weekly archives by SFTP**, enter a destination such as `sftp://garden@backup.example/calendar`, and save. The ZIP stays available locally after copying. The **Data** pane shows which archives have been copied to the configured destination.
+Under **Weekly Archive Destination**, choose **Local only**, **Synced folder**, or **SFTP**. For a synced folder, use **Choose Folder** in the desktop app or enter an absolute folder path on the computer running the calendar. Choose a folder managed by your cloud storage app to let that app upload the copies. If you use SFTP, enter a destination such as `sftp://garden@backup.example/calendar`. Select **Save Data Settings** to apply the choice.
+
+All weekly ZIPs stay available locally. The **Data** pane shows which archives BD Cal has copied to the selected destination. For a synced folder, your cloud storage app shows whether the upload is complete.
 
 ### Appearance
 

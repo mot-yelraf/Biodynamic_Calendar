@@ -455,15 +455,30 @@
                   <h4>{{ t("Daily Backups") }}</h4>
                   <ul id="archiveDailyList" class="archive-files"></ul>
                 </section>
-                <section aria-labelledby="archiveSftpTitle">
-                  <h3 id="archiveSftpTitle">{{ t("SFTP") }}</h3>
-                  <label class="data-check"><input name="sftp_enabled" type="checkbox" disabled>{{ t("Copy weekly archives by SFTP") }}</label>
-                  <p>{{ t("SFTP copies include your saved plantings and notes.") }}</p>
-                  <label>{{ t("SFTP server and directory") }}
-                    <input name="sftp_url" type="url" maxlength="512" placeholder="sftp://user@host/path" dir="ltr" disabled>
+                <section aria-labelledby="archiveDestinationTitle">
+                  <h3 id="archiveDestinationTitle">{{ t("Weekly Archive Destination") }}</h3>
+                  <label>{{ t("Destination") }}
+                    <select name="destination" disabled>
+                      <option value="local">{{ t("Local only") }}</option>
+                      <option value="folder">{{ t("Synced folder") }}</option>
+                      <option value="sftp">{{ t("SFTP") }}</option>
+                    </select>
                   </label>
-                  <p>{{ t("Use an SSH key and a trusted host configured on the calendar computer.") }}</p>
-                  <p id="archiveSftpStatus" role="status"></p>
+                  <div id="archiveFolderOptions" hidden>
+                    <p>{{ t("Choose a folder on the calendar computer. Your sync app uploads the copies.") }}</p>
+                    <label>{{ t("Folder path on the calendar computer") }}
+                      <input name="synced_folder" type="text" maxlength="4096" dir="ltr" disabled>
+                    </label>
+                    <button type="button" id="archiveChooseFolder" class="secondary-btn" hidden disabled>{{ t("Choose Folder") }}</button>
+                  </div>
+                  <div id="archiveSftpOptions" hidden>
+                    <label>{{ t("SFTP server and directory") }}
+                      <input name="sftp_url" type="url" maxlength="512" placeholder="sftp://user@host/path" dir="ltr" disabled>
+                    </label>
+                    <p>{{ t("Use an SSH key and a trusted host configured on the calendar computer.") }}</p>
+                  </div>
+                  <p id="archiveDestinationPrivacy" hidden>{{ t("Weekly copies include your saved plantings and notes.") }}</p>
+                  <p id="archiveCopyStatus" role="status"></p>
                 </section>
               </div>
               <div class="settings-pane-actions">

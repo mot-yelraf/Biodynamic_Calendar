@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "Введіть URL SFTP, наприклад, sftp://user@host/path без пароля.",
   "Could not save data settings.": "Не можна зберегти налаштування даних.",
   "Set a calendar location before backing up.": "Налаштуйте календарне місце розташування, перш ніж завантажувати.",
-  "Could not create a backup.": "Я не можу створити резервну копію."
+  "Could not create a backup.": "Я не можу створити резервну копію.",
+  "Weekly Archive Destination": "Призначення тижневих архівів",
+  "Destination": "Місце призначення",
+  "Local only": "Лише локально",
+  "Synced folder": "Синхронізована папка",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "Виберіть папку на комп’ютері, де працює календар. Програма синхронізації завантажить копії.",
+  "Folder path on the calendar computer": "Шлях до папки на комп’ютері з календарем",
+  "Choose Folder": "Вибрати папку",
+  "Weekly copies include your saved plantings and notes.": "Тижневі копії містять збережені насадження та нотатки.",
+  "Copied to folder": "Скопійовано до папки",
+  "A different file in the synced folder has the same name as a weekly archive.": "У синхронізованій папці є інший файл з такою самою назвою, як у тижневого архіву.",
+  "Folder copy failed. The calendar will retry.": "Копіювання до папки не вдалося. Календар повторить спробу.",
+  "Could not open the folder picker.": "Не вдалося відкрити вікно вибору папки.",
+  "Enter an absolute folder path on the calendar computer.": "Введіть абсолютний шлях до папки на комп’ютері з календарем.",
+  "Choose a folder outside the calendar’s local archive directory.": "Виберіть папку поза локальним каталогом архівів календаря."
 }

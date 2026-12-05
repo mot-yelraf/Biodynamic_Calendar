@@ -242,11 +242,19 @@ or the selected port.
 
 The macOS installer checks for the built-in `/usr/bin/say` and `/usr/bin/afplay` commands. If **Test Voice** reports that a voice is unavailable, download a matching voice in System Settings under **Accessibility** → **Read & Speak** (called **Spoken Content** on some macOS versions).
 
-## Archive Files and Optional SFTP
+## Archive Files and Copy Destinations
 
 Daily backups and weekly ZIP archives live in `~/.biodynamic_calendar/archives/daily/`
 and `~/.biodynamic_calendar/archives/weekly/`. Use **Settings → Data** to download them.
 Weekly ZIP archives replace the individual daily files after successful creation.
+
+Choose **Synced folder** to copy weekly ZIPs to an existing local folder, including
+a folder managed by a cloud sync client. The account running the calendar needs
+write access. Keep the sync client running under the appropriate account if you
+want the copies uploaded automatically. BD Cal retries when the folder is
+unavailable and keeps the verified local archive. If a different file already
+has the weekly filename in the folder, BD Cal leaves it in place and reports
+the conflict in **Data**.
 
 SFTP copying uses the OpenSSH client on the calendar computer. macOS includes
 the client. On Debian and Ubuntu, it is available in `openssh-client`. On Windows,

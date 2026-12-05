@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "Entrez une URL SFTP telle que sftp://user@host/path sans mot de passe.",
   "Could not save data settings.": "Impossible d’enregistrer les réglages de données.",
   "Set a calendar location before backing up.": "Configurez le lieu du calendrier avant de créer une sauvegarde.",
-  "Could not create a backup.": "Impossible de créer une sauvegarde."
+  "Could not create a backup.": "Impossible de créer une sauvegarde.",
+  "Weekly Archive Destination": "Destination des archives hebdomadaires",
+  "Destination": "Destination",
+  "Local only": "Local seulement",
+  "Synced folder": "Dossier synchronisé",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "Choisissez un dossier sur l’ordinateur du calendrier. L’application de synchronisation téléversera les copies.",
+  "Folder path on the calendar computer": "Chemin du dossier sur l’ordinateur du calendrier",
+  "Choose Folder": "Choisir un dossier",
+  "Weekly copies include your saved plantings and notes.": "Les copies hebdomadaires contiennent vos plantations et notes enregistrées.",
+  "Copied to folder": "Copié dans le dossier",
+  "A different file in the synced folder has the same name as a weekly archive.": "Dans le dossier synchronisé, un autre fichier porte le même nom qu’une archive hebdomadaire.",
+  "Folder copy failed. The calendar will retry.": "La copie dans le dossier a échoué. Le calendrier réessaiera.",
+  "Could not open the folder picker.": "Impossible d’ouvrir le sélecteur de dossiers.",
+  "Enter an absolute folder path on the calendar computer.": "Entrez le chemin absolu d’un dossier sur l’ordinateur du calendrier.",
+  "Choose a folder outside the calendar’s local archive directory.": "Choisissez un dossier hors du répertoire d’archives local du calendrier."
 }

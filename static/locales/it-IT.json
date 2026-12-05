@@ -526,5 +526,19 @@
   "Enter an SFTP URL such as sftp://user@host/path without a password.": "Inserisci un URL SFTP come sftp://user@host/path senza una password.",
   "Could not save data settings.": "Non è possibile salvare le impostazioni dei dati.",
   "Set a calendar location before backing up.": "Imposta una posizione di calendario prima di backup.",
-  "Could not create a backup.": "Non poteva creare un backup."
+  "Could not create a backup.": "Non poteva creare un backup.",
+  "Weekly Archive Destination": "Destinazione degli archivi settimanali",
+  "Destination": "Destinazione",
+  "Local only": "Solo in locale",
+  "Synced folder": "Cartella sincronizzata",
+  "Choose a folder on the calendar computer. Your sync app uploads the copies.": "Scegli una cartella sul computer del calendario. L’app di sincronizzazione caricherà le copie.",
+  "Folder path on the calendar computer": "Percorso della cartella sul computer del calendario",
+  "Choose Folder": "Scegli cartella",
+  "Weekly copies include your saved plantings and notes.": "Le copie settimanali includono le coltivazioni e le note salvate.",
+  "Copied to folder": "Copiato nella cartella",
+  "A different file in the synced folder has the same name as a weekly archive.": "Nella cartella sincronizzata è presente un altro file con lo stesso nome di un archivio settimanale.",
+  "Folder copy failed. The calendar will retry.": "La copia nella cartella non è riuscita. Il calendario riproverà.",
+  "Could not open the folder picker.": "Impossibile aprire la finestra di selezione della cartella.",
+  "Enter an absolute folder path on the calendar computer.": "Inserisci il percorso assoluto di una cartella sul computer del calendario.",
+  "Choose a folder outside the calendar’s local archive directory.": "Scegli una cartella al di fuori della directory locale degli archivi del calendario."
 }

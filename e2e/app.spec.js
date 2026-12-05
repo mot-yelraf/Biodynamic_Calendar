@@ -687,7 +687,7 @@ test('creates and edits announcements in Language & Voice on mobile', async ({ p
 });
 
 test('configures calendar archives in a responsive Data pane', async ({ page }) => {
-  let settings = { auto_archive: false, sftp_enabled: false, sftp_url: '' };
+  let settings = { auto_archive: false, destination: 'local', synced_folder: '', sftp_url: '' };
   const filename = 'Biodynamic-Calendar-Backup-2026-12-05.json';
   const contents = { daily: [], weekly: [], sftp_available: true, upload_failed: false };
   await page.route('**/api/calendar**', (route) => route.fulfill({ json: successfulMonth() }));
@@ -710,12 +710,35 @@ test('configures calendar archives in a responsive Data pane', async ({ page }) 
   await expect(autoArchive).not.toBeChecked();
   expect(await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(2);
   await autoArchive.check();
-  await form.getByRole('checkbox', { name: 'Copy weekly archives by SFTP' }).check();
+  const destination = form.getByRole('combobox', { name: 'Destination' });
+  await expect(destination).toHaveValue('local');
+  await destination.selectOption('sftp');
   await form.getByLabel('SFTP server and directory').fill('sftp://garden@backup.example/calendar');
   await form.getByRole('button', { name: 'Save Data Settings' }).click();
   await expect(page.locator('#status')).toHaveText('Data settings saved.');
   expect(settings).toEqual({
-    auto_archive: true, sftp_enabled: true, sftp_url: 'sftp://garden@backup.example/calendar',
+    auto_archive: true, destination: 'sftp', synced_folder: '', sftp_url: 'sftp://garden@backup.example/calendar',
+  });
+  await destination.selectOption('folder');
+  const folder = form.getByLabel('Folder path on the calendar computer');
+  await expect(folder).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Choose Folder' })).toBeHidden();
+  await folder.fill('/calendar-host/manual folder');
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'pywebview', {
+      value: { api: { choose_archive_folder: async () => '/calendar-host/Cloud Drive/Backups' } },
+    });
+    window.dispatchEvent(new Event('pywebviewready'));
+  });
+  await form.getByRole('button', { name: 'Choose Folder' }).click();
+  await expect(folder).toHaveValue('/calendar-host/Cloud Drive/Backups');
+  const weeklyName = 'Biodynamic-Calendar-Archive-2026-11-23-to-2026-11-29.zip';
+  contents.weekly = [{ name: weeklyName, copied: true }];
+  await form.getByRole('button', { name: 'Save Data Settings' }).click();
+  await expect(form.getByText('Copied to folder')).toBeVisible();
+  expect(settings).toEqual({
+    auto_archive: true, destination: 'folder', synced_folder: '/calendar-host/Cloud Drive/Backups',
+    sftp_url: 'sftp://garden@backup.example/calendar',
   });
   await form.getByRole('button', { name: 'Back Up Now' }).click();
   await expect(form.getByRole('link', { name: filename })).toHaveAttribute('href', `/api/archives/files/${filename}`);
