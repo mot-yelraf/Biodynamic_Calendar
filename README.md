@@ -1,6 +1,6 @@
 <h1 align="center">Biodynamic Calendar</h1>
 
-![Biodynamic Calendar dashboard with lunar timeline, selected-day sun information, and daily guidance](docs/screenshots/Biodynamic%20Calendar.png)
+![Biodynamic Calendar dashboard showing the December calendar, lunar timeline, and selected-day guidance against winter scenery](docs/screenshots/Biodynamic%20Calendar.png)
 
 Biodynamic Calendar helps gardeners and farmers plan sowing, transplanting,
 cultivating, and harvesting using the rhythms of the Moon and the traditional

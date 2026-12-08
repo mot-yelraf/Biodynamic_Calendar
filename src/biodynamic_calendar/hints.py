@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 import math
+import re
 
 from .summary_messages import SummaryMessage as Message, SummaryValue as Value
 
@@ -45,6 +46,7 @@ _COMMON_PLANT_PART_TERMS = {
     "parsley": "Leaf",
     "pea": "Fruit",
     "pepper": "Fruit",
+    "peppermint": "Leaf",
     "potato": "Root",
     "radish": "Root",
     "spinach": "Leaf",
@@ -120,13 +122,11 @@ def _planting_part(planting: dict[str, object]) -> str:
         explicit = _normalize_plant_part_label(planting.get(key))
         if explicit:
             return explicit
-    haystack = " ".join(
-        str(planting.get(key) or "")
-        for key in ("name", "plant", "crop", "variety", "plant_type", "type", "attributes", "notes")
-    ).lower()
-    for token, label in _COMMON_PLANT_PART_TERMS.items():
-        if token in haystack:
-            return label
+    for key in ("name", "plant", "crop", "plant_type", "type", "variety"):
+        words = re.findall(r"\b\w+\b", str(planting.get(key) or "").lower())
+        for word in words:
+            if word in _COMMON_PLANT_PART_TERMS:
+                return _COMMON_PLANT_PART_TERMS[word]
     return ""
 
 
@@ -142,9 +142,9 @@ def _planting_method(planting: dict[str, object]) -> str:
 def _is_cannabis_planting(planting: dict[str, object]) -> bool:
     haystack = " ".join(
         str(planting.get(key) or "")
-        for key in ("name", "plant", "crop", "variety", "plant_type", "type", "attributes", "notes")
+        for key in ("name", "plant", "crop", "variety", "plant_type", "type")
     ).lower()
-    return any(token in haystack for token in ("cannabis", "hemp", "marijuana", "marihuana"))
+    return bool({"cannabis", "hemp", "marijuana", "marihuana"}.intersection(re.findall(r"\b\w+\b", haystack)))
 
 
 def _planting_stage_for_day(planting: dict[str, object], target_date: date) -> str:
@@ -195,18 +195,18 @@ def _planting_entries_for_day(plantings: list[dict[str, object]] | None, target_
             if days_from_start == 0:
                 priority, reason = 0, "start_due"
             elif -7 <= days_from_start < 0:
-                priority, reason = min(priority, 30 + abs(days_from_start)), "upcoming_start"
+                priority, reason = 30 + abs(days_from_start), "upcoming_start"
             elif 0 < days_from_start <= 21:
-                priority, reason = min(priority, 40 + days_from_start), "recent_start"
+                priority, reason = 40 + days_from_start, "recent_start"
         if harvest is not None:
             days_to_harvest = (harvest - target_date).days
             harvest_window = max(0, min(_safe_int(planting.get("harvest_window_days"), 3), 60))
-            if days_to_harvest == 0:
-                priority, reason = min(priority, 0), "harvest_due"
-            elif 0 < days_to_harvest <= 14:
-                priority, reason = min(priority, 10 + days_to_harvest), "upcoming_harvest"
-            elif -harvest_window <= days_to_harvest < 0:
-                priority, reason = min(priority, 15 + abs(days_to_harvest)), "harvest_window"
+            if days_to_harvest == 0 and priority > 0:
+                priority, reason = 0, "harvest_due"
+            elif 0 < days_to_harvest <= 14 and 10 + days_to_harvest < priority:
+                priority, reason = 10 + days_to_harvest, "upcoming_harvest"
+            elif -harvest_window <= days_to_harvest < 0 and 15 + abs(days_to_harvest) < priority:
+                priority, reason = 15 + abs(days_to_harvest), "harvest_window"
         if reason == "" and start is not None and start <= target_date and (harvest is None or target_date <= harvest):
             priority, reason = 80, "active"
         if reason == "":
@@ -229,19 +229,6 @@ def _planting_entries_for_day(plantings: list[dict[str, object]] | None, target_
     return sorted(entries, key=lambda row: (int(row["priority"]), int(row["index"])))
 
 
-def _stage_from_planting_entries(entries: list[dict[str, object]]) -> str:
-    stage_priority = {"harvest": 0, "immature": 1, "seedling": 2, "maturing": 3, "mature": 4, "veg": 5, "general": 6}
-    stage = next(
-        (
-            str(row.get("stage") or "")
-            for row in sorted(entries, key=lambda item: stage_priority.get(str(item.get("stage") or "general"), 9))
-            if str(row.get("stage") or "") in stage_priority
-        ),
-        "",
-    )
-    return stage if stage in {"immature", "seedling", "veg", "maturing", "mature", "harvest"} else ""
-
-
 def _days_away_phrase(days: int | None, *, past: str) -> str | Message | Value:
     if days is None:
         return ""
@@ -257,17 +244,107 @@ def _days_away_phrase(days: int | None, *, past: str) -> str | Message | Value:
     return Message(text, days=Value("number", count))
 
 
-def _planting_alignment(day_part: str, planting_part: str) -> Message:
-    if not planting_part or not day_part:
+_REST_EVENTS = {"lunar_node": "Lunar node", "perigee": "Perigee"}
+_FOCUS_SUGGESTIONS = {
+    "root": "Check root crops for harvest readiness and inspect the soil before cultivation.",
+    "leaf": "Check soil moisture and look for leaf damage before tending greens.",
+    "flower": "Check which blooms are ready to pick and look for pollinator activity.",
+    "fruit": "Check fruit for ripeness and save seed only when it is mature.",
+}
+_STAGE_HINTS = {
+    "root": {
+        "immature": ["Suggestion: suitable for immature-stage establishment checks, gentle irrigation review, and avoiding unnecessary root disturbance."],
+        "seedling": ["Suggestion: suitable for transplant timing, root establishment checks, and gentle media moisture review."],
+        "veg": ["Suggestion: suitable for soil cultivation, root-zone feeding, compost teas, and drainage checks."],
+        "maturing": ["Suggestion: suitable for stabilizing irrigation and avoiding unnecessary root disturbance."],
+        "mature": ["Suggestion: suitable for root crop harvest, storage checks, and restrained soil work."],
+        "harvest": ["Suggestion: suitable for root crop lifting, curing, sorting, and storage preparation."],
+    },
+    "leaf": {
+        "immature": ["Suggestion: suitable for immature-stage establishment checks, moisture consistency, and early leaf health review."],
+        "seedling": ["Suggestion: suitable for moisture consistency, gentle hardening, and early leaf health checks."],
+        "veg": ["Suggestion: suitable for leafy growth support, irrigation tuning, foliar feeding, and canopy inspection."],
+        "maturing": ["Suggestion: suitable for maintaining canopy function without pushing excess soft growth."],
+        "mature": ["Suggestion: suitable for leafy harvest, quality checks, and disease scouting."],
+        "harvest": ["Suggestion: suitable for harvesting leafy greens and herbs when freshness is the priority."],
+    },
+    "flower": {
+        "immature": ["Suggestion: suitable for immature-stage establishment checks and structure observation; avoid forcing flower-stage decisions too early."],
+        "seedling": ["Suggestion: suitable for observing early vigor; avoid forcing bloom too early."],
+        "veg": ["Suggestion: suitable for pruning, trellising, airflow work, and pre-flower structure."],
+        "maturing": ["Suggestion: suitable for bloom support, pollinator observation, and gentle flower-stage inputs."],
+        "mature": ["Suggestion: suitable for flower harvest, aroma checks, seed-set observation, and pollination review."],
+        "harvest": ["Suggestion: suitable for harvesting flowers, herbs, and aromatic crops for quality."],
+    },
+    "fruit": {
+        "immature": ["Suggestion: suitable for immature-stage establishment checks, early vigor observation, and gentle training only if plants are stable."],
+        "seedling": ["Suggestion: suitable for planning fruiting crop placement and checking early vigor."],
+        "veg": ["Suggestion: suitable for training fruiting plants, trellising, and balanced feeding."],
+        "maturing": ["Suggestion: suitable for fruit set checks, ripening support, and avoiding stress swings."],
+        "mature": ["Suggestion: suitable for fruit harvest, seed saving, ripeness checks, and quality assessment."],
+        "harvest": ["Suggestion: suitable for fruit, seed, and grain harvest when flavor and storage quality matter."],
+    },
+}
+
+
+def _clock_window(segment: dict[str, object]) -> Message:
+    return Message("{start} to {end}", start=Value("clock", str(segment["start"])),
+                   end=Value("clock", str(segment["end"])))
+
+
+def _timed_rows(day: dict, key: str) -> list[dict[str, object]]:
+    return [
+        row for row in (day.get(key) or [])
+        if isinstance(row, dict) and row.get("start") and row.get("end") and row["start"] != row["end"]
+    ]
+
+
+def _rest_messages(day: dict, segments: list[dict[str, object]]) -> list[Message]:
+    events = _timed_rows(day, "lunar_events")
+    messages = []
+    for kind, label in _REST_EVENTS.items():
+        windows = [event for event in events if event.get("type") == kind]
+        if not windows:
+            windows = [row for row in segments if row.get("off_kind") == kind]
+        if windows:
+            messages.extend(Message(
+                "Caution: Traditional Rest period ({event}): {window}. Defer optional sowing during this window.",
+                event=Value("label", label), window=_clock_window(window),
+            ) for window in windows)
+        elif _truthy(day.get(kind)):
+            messages.append(Message(
+                "Caution: Traditional Rest period ({event}). Check the calendar before optional sowing.",
+                event=Value("label", label),
+            ))
+    return messages
+
+
+def _planting_alignment(day_part: str, planting_part: str, windows: list[dict[str, object]]) -> Message:
+    if not planting_part:
         return Message("Use the configured crop timing as the practical anchor.")
-    if planting_part.lower() == day_part.lower():
+    if windows or day_part == "rest":
+        matching = [
+            _clock_window(row) for row in windows
+            if str(row["plant_part"]).lower() == planting_part.lower()
+        ]
+        if matching:
+            return Message("{part} focus window: {windows}.",
+                           part=Value("label", planting_part), windows=matching)
+        return Message("No {part} focus window on this date.", part=Value("label", planting_part))
+    if not day_part:
+        return Message("Use the configured crop timing as the practical anchor.")
+    if planting_part.lower() == day_part:
         return Message("{part} focus aligns with this {day} day.",
                        part=Value("label", planting_part), day=Value("label", day_part.title()))
     return Message("{part} focus does not match this {day} day; use plant health and schedule pressure first.",
                    part=Value("label", planting_part), day=Value("label", day_part.title()))
 
 
-def _planting_hint_messages(day: dict[str, object], plantings: list[dict[str, object]] | None) -> list[str | Message]:
+def _planting_hint_messages(
+    day: dict[str, object],
+    plantings: list[dict[str, object]] | None,
+    windows: list[dict[str, object]],
+) -> list[str | Message]:
     target_date = _parse_iso_date(day.get("date"))
     if target_date is None:
         return []
@@ -285,14 +362,17 @@ def _planting_hint_messages(day: dict[str, object], plantings: list[dict[str, ob
         label = _planting_label(planting)
         method = str(entry.get("method") or "start")
         part = str(entry.get("part") or "")
-        alignment = _planting_alignment(day_part, part)
+        alignment = _planting_alignment(day_part, part, windows)
         reason = str(entry.get("reason") or "")
         days_from_start = entry.get("days_from_start") if isinstance(entry.get("days_from_start"), int) else None
         days_to_harvest = entry.get("days_to_harvest") if isinstance(entry.get("days_to_harvest"), int) else None
         if reason == "start_due":
             action = "transplant" if method == "transplant" else "sow" if method == "seed" else "start"
-            lines.append(Message("Plant Plan: {action} {plant} on the selected day. {alignment}",
-                                 action=Value("label", action.capitalize()), plant=label, alignment=alignment))
+            lines.append(Message("Plant Plan: Scheduled for this date: {action} {plant}. {alignment}",
+                                 action=Value("label", action), plant=label, alignment=alignment))
+            if days_to_harvest == 0:
+                lines.append(Message("Plant Plan: {plant} reaches its expected harvest date on the selected day. {alignment}",
+                                     plant=label, alignment=alignment))
         elif reason == "upcoming_start":
             action = "transplant" if method == "transplant" else "sow" if method == "seed" else "start"
             days_until_start = abs(days_from_start) if days_from_start is not None else None
@@ -308,7 +388,7 @@ def _planting_hint_messages(day: dict[str, object], plantings: list[dict[str, ob
                 days=Value("number", days_since_start),
             ) if days_since_start is not None else Value("label", "recently")
             stage = str(entry.get("stage") or "")
-            stage_note = Message(" and is in {stage} stage", stage=Value("label", stage)) if stage in {
+            stage_note = Message(" (estimated stage: {stage})", stage=Value("label", stage)) if stage in {
                 "immature", "seedling", "veg", "maturing", "mature"
             } else ""
             lines.append(Message(
@@ -321,7 +401,7 @@ def _planting_hint_messages(day: dict[str, object], plantings: list[dict[str, ob
         elif reason == "upcoming_harvest":
             phrase = _days_away_phrase(days_to_harvest, past="ago")
             lines.append(Message(
-                "Plant Plan: {plant} is expected to harvest {when}; use hints for ripeness checks, irrigation restraint, and harvest logistics.",
+                "Plant Plan: {plant} has an expected harvest {when}. Check ripeness before picking.",
                 plant=label, when=phrase,
             ))
         elif reason == "harvest_window":
@@ -332,7 +412,7 @@ def _planting_hint_messages(day: dict[str, object], plantings: list[dict[str, ob
             ))
         else:
             stage = str(entry.get("stage") or "general")
-            lines.append(Message("Plant Plan: {plant} is in {stage} stage. {alignment}",
+            lines.append(Message("Plant Plan: {plant} (estimated stage: {stage}). {alignment}",
                                  plant=label, stage=Value("label", stage), alignment=alignment))
 
         location = str(planting.get("location") or planting.get("bed") or "").strip()
@@ -367,66 +447,41 @@ def _hint_messages_for_day(
         return lines
 
     part = str(day.get("dominant_plant_part") or "").strip().lower()
-    sign = str(day.get("dominant_sign") or "--").strip()
-    target_date = _parse_iso_date(day.get("date"))
-    planting_entries = _planting_entries_for_day(plantings, target_date) if target_date is not None else []
-    stage = _normalize_crop_stage(crop_stage or _stage_from_planting_entries(planting_entries))
-    part_hints = {
-        "root": {
-            "immature": ["Suggestion: suitable for immature-stage establishment checks, gentle irrigation review, and avoiding unnecessary root disturbance."],
-            "seedling": ["Suggestion: suitable for transplant timing, root establishment checks, and gentle media moisture review."],
-            "veg": ["Suggestion: suitable for soil cultivation, root-zone feeding, compost teas, and drainage checks."],
-            "maturing": ["Suggestion: suitable for stabilizing irrigation and avoiding unnecessary root disturbance."],
-            "mature": ["Suggestion: suitable for root crop harvest, storage checks, and restrained soil work."],
-            "harvest": ["Suggestion: suitable for root crop lifting, curing, sorting, and storage preparation."],
-            "general": ["Suggestion: suitable for root-zone work, soil amendments, transplanting, and root crop attention."],
-        },
-        "leaf": {
-            "immature": ["Suggestion: suitable for immature-stage establishment checks, moisture consistency, and early leaf health review."],
-            "seedling": ["Suggestion: suitable for moisture consistency, gentle hardening, and early leaf health checks."],
-            "veg": ["Suggestion: suitable for leafy growth support, irrigation tuning, foliar feeding, and canopy inspection."],
-            "maturing": ["Suggestion: suitable for maintaining canopy function without pushing excess soft growth."],
-            "mature": ["Suggestion: suitable for leafy harvest, quality checks, and disease scouting."],
-            "harvest": ["Suggestion: suitable for harvesting leafy greens and herbs when freshness is the priority."],
-            "general": ["Suggestion: suitable for irrigation, leafy crops, foliar feeding, and canopy health review."],
-        },
-        "flower": {
-            "immature": ["Suggestion: suitable for immature-stage establishment checks and structure observation; avoid forcing flower-stage decisions too early."],
-            "seedling": ["Suggestion: suitable for observing early vigor; avoid forcing bloom too early."],
-            "veg": ["Suggestion: suitable for pruning, trellising, airflow work, and pre-flower structure."],
-            "maturing": ["Suggestion: suitable for bloom support, pollinator observation, and gentle flower-stage inputs."],
-            "mature": ["Suggestion: suitable for flower harvest, aroma checks, seed-set observation, and pollination review."],
-            "harvest": ["Suggestion: suitable for harvesting flowers, herbs, and aromatic crops for quality."],
-            "general": ["Suggestion: suitable for flowering crops, pollination, pruning for airflow, and bloom observation."],
-        },
-        "fruit": {
-            "immature": ["Suggestion: suitable for immature-stage establishment checks, early vigor observation, and gentle training only if plants are stable."],
-            "seedling": ["Suggestion: suitable for planning fruiting crop placement and checking early vigor."],
-            "veg": ["Suggestion: suitable for training fruiting plants, trellising, and balanced feeding."],
-            "maturing": ["Suggestion: suitable for fruit set checks, ripening support, and avoiding stress swings."],
-            "mature": ["Suggestion: suitable for fruit harvest, seed saving, ripeness checks, and quality assessment."],
-            "harvest": ["Suggestion: suitable for fruit, seed, and grain harvest when flavor and storage quality matter."],
-            "general": ["Suggestion: suitable for fruiting crops, seed work, ripeness checks, and reproductive growth support."],
-        },
-    }
-    if part in part_hints:
-        lines.extend(part_hints[part].get(stage) or part_hints[part]["general"])
-    else:
-        lines.append(Message("Suggestion: use {sign} Moon as a planning cue rather than a rigid rule.",
-                             sign=Value("label", sign)))
+    segments = _timed_rows(day, "segments")
+    focus_windows = [
+        row for row in segments
+        if row.get("kind") != "off" and str(row.get("plant_part") or "").lower() in _FOCUS_SUGGESTIONS
+    ]
+    lines.extend(_rest_messages(day, segments))
+    has_transitions = len({row["plant_part"] for row in focus_windows}) > 1 or (
+        bool(focus_windows) and len(focus_windows) < len(segments)
+    )
+    stage = _normalize_crop_stage(crop_stage)
+    if has_transitions:
+        for row in focus_windows:
+            window_part = str(row["plant_part"])
+            lines.append(Message("Timing: {part} focus window: {window}. {activity}",
+                                 part=Value("label", window_part), window=_clock_window(row),
+                                 activity=Message(_FOCUS_SUGGESTIONS[window_part.lower()])))
+    if part in _FOCUS_SUGGESTIONS and (not segments or focus_windows):
+        if stage != "general":
+            lines.extend(_STAGE_HINTS[part][stage])
+        elif not has_transitions:
+            lines.append("Suggestion: " + _FOCUS_SUGGESTIONS[part])
+    elif part != "rest" and not focus_windows:
+        sign = str(day.get("dominant_sign") or "").strip()
+        if sign and not segments:
+            lines.append(Message("Suggestion: use {sign} Moon as a planning cue rather than a rigid rule.",
+                                 sign=Value("label", sign)))
+        else:
+            lines.append("Suggestion: no biodynamic hint available for this day.")
 
-    moon_direction = str(day.get("moon_direction") or "").strip().lower()
-    if moon_direction == "ascending":
-        lines.append("Timing: ascending Moon emphasizes above-ground growth, grafting, harvest of aerial parts, and observation of upward sap tendency.")
-    elif moon_direction == "descending":
-        lines.append("Timing: descending Moon emphasizes transplanting, pruning, soil work, compost, and root-zone recovery.")
-
-    if _truthy(day.get("lunar_node")):
-        lines.append("Caution: keep lunar node windows observational; avoid major sowing, transplanting, pruning, or harvest decisions near the node.")
-    if _truthy(day.get("perigee")):
-        lines.append("Caution: perigee can intensify conditions; avoid high-risk interventions if plants are already stressed.")
-    if _truthy(day.get("apogee")):
-        lines.append("Observation: apogee favors restraint for sensitive crops; avoid over-interpreting weak plant signals.")
+    if focus_windows or (not segments and part != "rest"):
+        moon_direction = str(day.get("moon_direction") or "").strip().lower()
+        if moon_direction == "ascending":
+            lines.append("Timing: Biodynamic tradition associates the ascending Moon with grafting and picking fruit.")
+        elif moon_direction == "descending":
+            lines.append("Timing: Biodynamic tradition associates the descending Moon with transplanting and compost work.")
 
     state = plant_state if isinstance(plant_state, dict) else {}
     if _truthy(state.get("stress")):
@@ -441,7 +496,7 @@ def _hint_messages_for_day(
     if vpd is not None and vpd > 1.8:
         lines.append("Plant Condition: VPD is above 1.8; prioritize climate and irrigation correction before calendar-driven actions.")
 
-    lines.extend(_planting_hint_messages(day, plantings))
+    lines.extend(_planting_hint_messages(day, plantings, focus_windows))
     lines.append(_GROUNDING_REMINDER)
     return lines
 

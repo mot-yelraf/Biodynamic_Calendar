@@ -1204,8 +1204,8 @@ function renderDailyGuidance(container, summary) {
     return `<span>${esc(text)}</span>`;
   }).join("");
   container.innerHTML = [
-    group("Best actions", groups.actions),
     group("Cautions", groups.warnings, "warning"),
+    group("Recommended activities", groups.actions),
     group("Plant guidance", groups.plants, "plants"),
     groups.technical.length ? `<details class="technical-details"><summary>${esc(t("Astral details"))}</summary><div class="astral-details-body">${astralDetails}</div></details>` : "",
   ].join("") || `<div class="empty-list">${esc(t("Daily guidance unavailable."))}</div>`;

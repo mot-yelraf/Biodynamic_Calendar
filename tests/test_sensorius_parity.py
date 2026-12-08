@@ -164,7 +164,7 @@ def test_hint_lines_cover_plant_parts_timing_and_state_overrides():
         assert "ascending moon" in body
         assert "lunar node" in body
         assert "perigee" in body
-        assert "apogee" in body
+        assert "apogee" not in body
         assert "vpd is above 1.8" in body
         assert core._GROUNDING_REMINDER.lower() in body
 
@@ -189,7 +189,7 @@ def test_hint_lines_use_configured_plantings():
         plantings=[planting],
     )
     start_body = "\n".join(start_lines)
-    assert "Sow Tomato (Brandywine)" in start_body
+    assert "Scheduled for this date: sow Tomato (Brandywine)" in start_body
     assert "Fruit focus aligns" in start_body
     assert "Plant Attributes" in start_body
 
@@ -226,8 +226,8 @@ def test_hint_lines_use_cannabis_immature_mature_harvest_stages():
         plantings=[planting],
     )
     immature_body = "\n".join(immature_lines)
-    assert "immature" in immature_body
-    assert "forcing flower-stage decisions too early" in immature_body
+    assert "Blue Dream) was started 9 days ago (estimated stage: immature)" in immature_body
+    assert "Check which blooms are ready to pick" in immature_body
 
     mature_lines = get_hint_lines_for_day(
         {
@@ -238,8 +238,7 @@ def test_hint_lines_use_cannabis_immature_mature_harvest_stages():
         plantings=[planting],
     )
     mature_body = "\n".join(mature_lines)
-    assert "mature stage" in mature_body
-    assert "flower harvest, aroma checks" in mature_body
+    assert "Blue Dream) was started 19 days ago (estimated stage: mature)" in mature_body
 
     harvest_lines = get_hint_lines_for_day(
         {
@@ -250,6 +249,55 @@ def test_hint_lines_use_cannabis_immature_mature_harvest_stages():
         plantings=[planting],
     )
     assert "expected harvest date" in "\n".join(harvest_lines)
+
+
+def test_hints_prioritize_timed_rest_and_match_plantings_to_focus_windows():
+    rest = {"kind": "off", "off_kind": "perigee", "plant_part": "Rest", "start": "00:00", "end": "13:37"}
+    flower = {"kind": "sign", "plant_part": "Flower", "start": "13:37", "end": "16:00"}
+    fruit = {"kind": "sign", "plant_part": "Fruit", "start": "16:00", "end": "24:00"}
+    day = {
+        "date": "2026-12-24",
+        "dominant_sign": "Rest",
+        "dominant_plant_part": "Rest",
+        "moon_direction": "descending",
+        "perigee": True,
+        "segments": [rest, flower, fruit],
+        "lunar_events": [{"type": "perigee", "start": "00:00", "end": "13:37"}],
+    }
+    plantings = [{"name": "Tomato", "start_date": day["date"], "start_method": "seed"}]
+
+    lines = get_hint_lines_for_day(day, plantings=plantings)
+    assert lines[1].startswith("Caution: Traditional Rest period (Perigee): 00:00 to 13:37.")
+    assert lines[2].startswith("Timing: Flower focus window: 13:37 to 16:00. Check which blooms")
+    assert lines[3].startswith("Timing: Fruit focus window: 16:00 to 24:00. Check fruit for ripeness")
+    assert "Plant Plan: Scheduled for this date: sow Tomato. Fruit focus window: 16:00 to 24:00." in lines
+    assert not any("Rest Moon" in line for line in lines)
+
+    day["segments"] = [{**rest, "end": "24:00"}]
+    day["lunar_events"] = []
+    lines = get_hint_lines_for_day(day, plantings=plantings)
+    assert lines[1].startswith("Caution: Traditional Rest period (Perigee): 00:00 to 24:00.")
+    assert not any(line.startswith("Timing:") for line in lines)
+    assert any("No Fruit focus window on this date." in line for line in lines)
+
+
+def test_hints_keep_due_tasks_and_their_crop_focus():
+    day = {"date": "2026-12-08", "dominant_plant_part": "Root"}
+    plantings = [
+        {"name": "Spinach", "expected_harvest_date": "2026-12-11"},
+        {"name": "Lettuce", "expected_harvest_date": day["date"]},
+        {"name": "Cherry tomato", "start_date": day["date"], "start_method": "seed",
+         "expected_harvest_date": "2026-12-18", "attributes": "Next to basil"},
+        {"name": "Radish", "start_date": day["date"], "expected_harvest_date": day["date"]},
+    ]
+    lines = get_hint_lines_for_day(day, plantings=plantings)
+    assert "Suggestion: Check root crops for harvest readiness and inspect the soil before cultivation." in lines
+    plans = [line for line in lines if line.startswith("Plant Plan:")]
+    assert "Lettuce reaches its expected harvest date" in plans[0]
+    assert "Scheduled for this date: sow Cherry tomato. Fruit focus" in plans[1]
+    assert "Scheduled for this date: start Radish" in plans[2]
+    assert "Radish reaches its expected harvest date" in plans[3]
+    assert "Spinach has an expected harvest in 3 days. Check ripeness before picking." in plans[4]
 
 
 def test_template_includes_sun_moon_position_overlay():

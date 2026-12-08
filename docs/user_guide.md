@@ -8,7 +8,7 @@ Biodynamic Calendar is a local-first planning dashboard that combines a Maria Th
 
 This guide is for day-to-day users. You do not need to understand Python, FastAPI, Skyfield, or Astral to use the dashboard.
 
-The dashboard overview was refreshed on October 24, 2026, with sunrise, sunset, and daylight duration in the Selected Day header, using the configured location (32.790, -108.275) and automatic seasonal appearance. The other desktop screenshots were captured on September 8, 2026, using the same location. The iPhone screenshots in **Mobile Operations** show version `v0.26.252.5` on September 9, 2026. Your dates, coordinates, astronomical events, season, plantings, and guidance will differ. Older desktop screenshots show coordinates and a version in the dashboard header; the current layout places coordinates in Settings and the version beside its Biodynamic Calendar title.
+The dashboard overview shows December 8, 2026, using the configured location (32.790, -108.275) and automatic seasonal appearance. The other desktop screenshots were captured on September 8, 2026, using the same location. The iPhone screenshots in **Mobile Operations** show version `v0.26.252.5` on September 9, 2026. Your dates, coordinates, astronomical events, season, plantings, and guidance will differ. Older desktop screenshots show coordinates and a version in the dashboard header; the current layout places coordinates in Settings and the version beside its Biodynamic Calendar title.
 
 > Biodynamic indications are planning aids, not guarantees. Plant health, weather, soil conditions, irrigation, disease pressure, and local growing advice should take priority.
 
@@ -47,10 +47,10 @@ The desktop dashboard has an astronomy area across the top, the month calendar b
 
 Hover over an icon to see what it does.
 
-- The **settings gear** opens Settings with Location, Appearance, Language & Voice, and Data.
-- The **megaphone** plays all enabled announcements through the calendar host.
-- The **scenery image** displays the current seasonal valley background.
-- The **printer** opens a print-friendly report for the displayed month.
+- <img src="screenshots/user-guide/icons/settings.svg" alt="" width="18" height="18"> The **settings gear** opens Settings with Location, Appearance, Language & Voice, and Data.
+- <img src="screenshots/user-guide/icons/megaphone.svg" alt="" width="18" height="18"> The **megaphone** plays all enabled announcements through the calendar host.
+- <img src="screenshots/user-guide/icons/scenery.svg" alt="" width="18" height="18"> The **scenery image** displays the current seasonal valley background.
+- <img src="screenshots/user-guide/icons/printer.svg" alt="" width="18" height="18"> The **printer** opens a print-friendly report for the displayed month.
 
 ### Moon Now and Lunar Cycle
 
@@ -125,9 +125,9 @@ The top facts show the dominant zodiac Moon, element and plant part, ascending o
 
 Daily guidance is grouped into:
 
-- **Best actions**: practical suggestions that fit the day's influences.
-- **Cautions**: conflicts, off-periods, or conditions that deserve restraint.
-- **Plant guidance**: timing advice related to saved planting plans.
+- **Cautions** show the local times of traditional node and perigee Rest periods.
+- **Recommended activities** pairs practical checks with the day's calendar focus. When the focus changes, the summary lists the local time window for each activity.
+- **Plant guidance** lists scheduled sowing, transplanting, and expected harvest dates alongside matching calendar windows. Check crop readiness and growing conditions before acting on a schedule.
 - **Astral details**: expandable technical detail behind the summary.
 
 Guidance is generated from the selected date and your saved plantings. It can change when a planting is added, edited, or deleted.
