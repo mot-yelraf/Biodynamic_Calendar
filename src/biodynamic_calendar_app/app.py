@@ -255,7 +255,7 @@ def _daily_summary_cache_key(
         "crop_stage": str(crop_stage or ""),
         "plantings": plantings,
     }
-    return f"daily-summary:v3:{summary_date.isoformat()}:{_cache_digest(inputs)}"
+    return f"daily-summary:v4:{summary_date.isoformat()}:{_cache_digest(inputs)}"
 
 
 def _cached_calendar_payload(
