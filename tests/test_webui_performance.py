@@ -465,7 +465,7 @@ def test_webui_navigation_tries_cached_month_before_fetching():
         re.S,
     )
     assert re.search(
-        r"rangeEl\.querySelectorAll\(\"\.mini-day\"\).*?if \(!promoteCachedMonth\(month, dateIso\)\).*?void loadCalendar\(month, dateIso\);",
+        r"rangeEl\.querySelectorAll\(\"\.mini-day\"\).*?if \(!promoteCachedMonth\(month, dateIso\)\).*?await loadCalendar\(month, dateIso\);",
         javascript,
         re.S,
     )

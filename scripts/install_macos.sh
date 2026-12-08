@@ -14,12 +14,12 @@ case "$remembered_app_dir" in
   ""|/) remembered_app_dir="$DEFAULT_APP_DIR" ;;
 esac
 
-choose_install_parent() {
-  local initial_parent="$1"
-  osascript - "$initial_parent" <<'APPLESCRIPT'
+choose_install_folder() {
+  local initial_dir="$1"
+  osascript - "$initial_dir" <<'APPLESCRIPT'
 on run argv
-  set initialFolder to POSIX file (item 1 of argv)
-  set chosenFolder to choose folder with prompt "Choose the existing Biodynamic_Calendar folder to update it, or choose a parent folder to create it there." default location initialFolder
+  set initialFolder to POSIX file (item 1 of argv) as alias
+  set chosenFolder to choose folder with prompt "Choose the existing installation folder to update it, or choose a parent folder to create Biodynamic_Calendar there." default location initialFolder
   return POSIX path of chosenFolder
 end run
 APPLESCRIPT
@@ -27,7 +27,7 @@ APPLESCRIPT
 
 resolve_selected_install_dir() {
   local selected_dir="${1%/}"
-  if [[ "$(basename -- "$selected_dir")" == "Biodynamic_Calendar" ]]; then
+  if [[ "$selected_dir" -ef "$remembered_app_dir" || "$(basename -- "$selected_dir")" == "Biodynamic_Calendar" ]]; then
     printf '%s\n' "$selected_dir"
   else
     printf '%s/Biodynamic_Calendar\n' "$selected_dir"
@@ -37,17 +37,24 @@ resolve_selected_install_dir() {
 if [[ -n "${BD_CALENDAR_INSTALL_DIR:-}" ]]; then
   APP_DIR="$BD_CALENDAR_INSTALL_DIR"
 else
-  initial_parent="$(dirname -- "$remembered_app_dir")"
-  if [[ ! -d "$initial_parent" ]]; then
-    initial_parent="$HOME"
+  initial_dir="$remembered_app_dir"
+  if [[ ! -d "$initial_dir" ]]; then
+    if [[ -d "$DEFAULT_APP_DIR" ]]; then
+      initial_dir="$DEFAULT_APP_DIR"
+    else
+      initial_dir="$(dirname -- "$remembered_app_dir")"
+      if [[ ! -d "$initial_dir" ]]; then
+        initial_dir="$HOME"
+      fi
+    fi
   fi
   selection_status=0
-  selected_parent="$(choose_install_parent "$initial_parent")" || selection_status=$?
+  selected_folder="$(choose_install_folder "$initial_dir")" || selection_status=$?
   if [[ "$selection_status" -ne 0 ]]; then
     printf 'Biodynamic Calendar installation was cancelled.\n' >&2
     exit 1
   fi
-  APP_DIR="$(resolve_selected_install_dir "$selected_parent")"
+  APP_DIR="$(resolve_selected_install_dir "$selected_folder")"
 fi
 VENV_DIR="$APP_DIR/.venv"
 

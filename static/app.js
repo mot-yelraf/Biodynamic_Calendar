@@ -1066,16 +1066,18 @@ async function loadCalendar(monthKey = "", preferredDate = "", options = {}) {
     const payload = await resp.json();
     if (requestId !== state.calendarRequestId) return;
     const previousMonth = state.month;
+    const recoveredLocation = state.payload?.reason === "config_missing" && payload.ok;
     state.payload = payload;
     if (payload.ok) state.currentDate = currentDateKey();
+    if (payload.location?.ok) applyConfigToForm(payload.location, { preserveDraft: true });
     if (Array.isArray(payload.plantings)) state.plantings = payload.plantings;
     state.month = monthKeyForPayload(payload) || requestMonth || currentMonthKey();
     if (preferredDate) state.selectedDate = preferredDate;
     render({
       preserveNoteDraft: options.preserveNoteDraft === true,
-      refreshSummary: options.refreshSummary !== false,
+      refreshSummary: recoveredLocation || options.refreshSummary !== false,
     });
-    const shouldRefreshRange = options.refreshRange !== false;
+    const shouldRefreshRange = recoveredLocation || options.refreshRange !== false;
     if (shouldRefreshRange || (state.followCurrentMonth && previousMonth && previousMonth !== state.month)) {
       void loadCalendarRange(state.month);
     }
@@ -1278,6 +1280,12 @@ async function selectDay(dayIso, options = {}) {
   }
 }
 
+function notifySelectedDate(previousDate, dayIso) {
+  if (dayIso && dayIso !== previousDate && state.selectedDate === dayIso) {
+    document.dispatchEvent(new CustomEvent("calendar-date-selected", { detail: dayIso }));
+  }
+}
+
 function monthKeyForPayload(monthPayload) {
   const days = Array.isArray(monthPayload?.calendar) ? monthPayload.calendar : [];
   const inMonth = days.find((day) => day && day.in_month && day.date);
@@ -1390,14 +1398,16 @@ function renderRange() {
     return `<section class="range-month"><h3>${esc(formatMonth(monthKey, monthPayload.month_label))}</h3><div class="mini-calendar">${weekdays}${grid}</div></section>`;
   }).join("");
   rangeEl.querySelectorAll(".mini-day").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const month = btn.getAttribute("data-month") || state.month;
       const dateIso = btn.getAttribute("data-date") || "";
+      const previousDate = state.selectedDate;
       state.followCurrentMonth = month === currentMonthKey();
       state.selectionPinned = true;
       if (!promoteCachedMonth(month, dateIso)) {
-        void loadCalendar(month, dateIso);
+        await loadCalendar(month, dateIso);
       }
+      notifySelectedDate(previousDate, dateIso);
     });
   });
 }
@@ -1452,8 +1462,11 @@ function render(options = {}) {
   }).join("");
   calendarEl.innerHTML = html;
   calendarEl.querySelectorAll(".bio-day").forEach((btn) => btn.addEventListener("click", () => {
+    const previousDate = state.selectedDate;
+    const dateIso = btn.dataset.date || "";
     state.selectionPinned = true;
-    void selectDay(btn.dataset.date || "");
+    void selectDay(dateIso);
+    notifySelectedDate(previousDate, dateIso);
   }));
   const defaultDay = days.find((d) => d && d.is_today && d.in_month) || days.find((d) => d && d.in_month) || null;
   if (!state.selectedDate || !days.some((d) => d && d.date === state.selectedDate)) {
@@ -1686,7 +1699,12 @@ function stageCurrentMonthReport() {
 }
 
 const settingsDialog = document.getElementById("settingsDialog");
-const settingsTabs = Array.from(document.querySelectorAll("[data-settings-pane]"));
+const settingsTabList = settingsDialog.querySelector(".settings-tabs");
+const settingsCollator = new Intl.Collator(document.documentElement.lang);
+const settingsTabs = Array.from(settingsTabList.querySelectorAll("[data-settings-pane]")).sort(
+  (first, second) => settingsCollator.compare(first.textContent.trim(), second.textContent.trim()),
+);
+settingsTabList.append(...settingsTabs);
 const settingsPanes = Array.from(document.querySelectorAll("[data-pane]"));
 let appearanceInputs = Array.from(document.querySelectorAll('#appearanceForm input[name="theme"]'));
 const sceneryView = document.getElementById("sceneryView");
@@ -1859,7 +1877,7 @@ document.querySelectorAll("[data-open-settings]").forEach((button) => {
     languageForm.elements.language_mode.value = languageForm.dataset.languageMode;
     languageForm.elements.voice.value = languageForm.dataset.voice;
     languageForm.elements.voice.dispatchEvent(new Event("change"));
-    activateSettingsPane("location");
+    activateSettingsPane(settingsTabs[0].dataset.settingsPane);
     settingsDialog?.showModal();
   });
 });
@@ -2210,17 +2228,20 @@ document.getElementById("customThemeCollections")?.addEventListener("click", (ev
   if (button) void deleteCustomTheme(button);
 });
 
-function applyConfigToForm(config) {
+function applyConfigToForm(config, { preserveDraft = false } = {}) {
   const form = document.getElementById("configForm");
-  if (!form || !config) return;
-  if (Number.isFinite(Number(config.latitude))) {
-    form.elements.latitude.value = Number(config.latitude).toFixed(5);
+  if (!form || !config || !Number.isFinite(config.latitude) || !Number.isFinite(config.longitude) || !config.timezone_name) {
+    return;
   }
-  if (Number.isFinite(Number(config.longitude))) {
-    form.elements.longitude.value = Number(config.longitude).toFixed(5);
+  const { latitude, longitude, timezone_name: timezone } = form.elements;
+  const fields = [latitude, longitude, timezone];
+  if (preserveDraft && fields.some((field) => field.value !== field.defaultValue || field.validity.badInput)) {
+    return;
   }
-  if (config.timezone_name) {
-    form.elements.timezone_name.value = String(config.timezone_name);
+  const values = [config.latitude.toFixed(5), config.longitude.toFixed(5), config.timezone_name];
+  for (const [index, field] of fields.entries()) {
+    field.defaultValue = values[index];
+    field.value = values[index];
   }
 }
 

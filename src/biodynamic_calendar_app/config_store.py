@@ -755,12 +755,12 @@ class ConfigStore:
         raw = self._read_raw_config()
         if raw is not None:
             detected = _resolve_location_from_raw(raw, persist_if_auto=False)
-            return detected if detected.config is not None else None
-
-        detected = _detect_location()
+        else:
+            detected = _detect_location()
         if detected is not None and detected.config is not None:
-            self.save_detected_location(detected)
-            return detected
+            if raw is None or detected.source == "ip":
+                detected = self._save_automatic_location(detected)
+            return detected if detected.config is not None else None
         return None
 
     def load(self) -> BiodynamicConfig | None:
@@ -790,18 +790,28 @@ class ConfigStore:
             )
         detected = _resolve_location_from_raw(raw, persist_if_auto=persist_if_auto, timeout_sec=timeout_sec)
         if persist_if_auto and detected.config is not None and detected.source == "ip":
-            self.save_detected_location(detected, auto_ip=_raw_auto_ip(raw))
+            if not force_auto:
+                return self._save_automatic_location(detected)
+            self.save_detected_location(detected)
         return detected
 
     def bootstrap_auto_location(self, *, timeout_sec: float = 5.0) -> DetectedLocation | None:
         detected = self.resolve_location(persist_if_auto=True, timeout_sec=timeout_sec)
-        if detected.config is not None:
+        if detected.config is not None or not _raw_auto_ip(self._read_raw_config() or {}):
             return detected
         sensorius = _detect_location_from_sensorius_settings()
         if sensorius is not None and sensorius.config is not None:
-            self.save_detected_location(sensorius)
-            return sensorius
+            return self._save_automatic_location(sensorius)
         return detected
+
+    def _save_automatic_location(self, detected: DetectedLocation) -> DetectedLocation:
+        with self._store_lock:
+            raw = self._read_raw_config() or {}
+            saved = _resolve_location_from_raw(raw, allow_provider_lookup=False)
+            if saved.source == "manual" or not _raw_auto_ip(raw):
+                return saved
+            self.save_detected_location(detected)
+            return detected
 
     def save(
         self,
@@ -878,15 +888,13 @@ class ConfigStore:
                     LOGGER.warning("Location reset saved, but the calendar cache could not be cleared")
 
     def reset_location(self, *, timeout_sec: float = 3.5) -> DetectedLocation:
-        detected = self.resolve_location(persist_if_auto=True, force_auto=True, timeout_sec=timeout_sec)
+        detected = self.resolve_location(force_auto=True, timeout_sec=timeout_sec)
         if detected.config is None:
             sensorius = _detect_location_from_sensorius_settings()
             if sensorius is not None and sensorius.config is not None:
-                self.save_detected_location(sensorius)
-                return sensorius
+                detected = sensorius
+        if detected.config is not None:
             self.save_detected_location(detected)
-            return detected
-        self.save_detected_location(detected)
         return detected
 
     def load_notes(self) -> dict[str, str]:

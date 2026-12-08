@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Annotated, Iterable, Literal
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from biodynamic_calendar import BiodynamicConfig, get_astro_payload
 from biodynamic_calendar.core import _daily_summary_sections
@@ -20,6 +20,7 @@ from biodynamic_calendar.summary_messages import SummaryMessage, SummaryValue
 
 from .localization import DEFAULT_LOCALE, DisplayLocale, resolve_display_locale
 from .speech import play_on_host, render_speech
+from .sun_info import local_sun_events
 
 
 if TYPE_CHECKING:
@@ -46,9 +47,16 @@ class Announcement(BaseModel):
     id: UUID = Field(default_factory=uuid4)
     name: str = Field(min_length=1, max_length=80)
     enabled: bool = False
-    time: Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
+    schedule: Literal["time", "sunrise", "sunset"] = "time"
+    time: Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")] | None = None
     weekdays: list[Annotated[int, Field(strict=True, ge=0, le=6)]] = Field(min_length=1, max_length=7)
     actions: list[Action] = Field(min_length=1, max_length=len(ACTIONS))
+
+    @model_validator(mode="after")
+    def require_fixed_time(self) -> Announcement:
+        if self.schedule == "time" and self.time is None:
+            raise ValueError("Time is required for a fixed-time announcement")
+        return self
 
     @field_validator("weekdays", "actions")
     @classmethod
@@ -82,7 +90,9 @@ class VoiceSettings(BaseModel):
 
 def _translate_summary_text(source: str, display: DisplayLocale) -> str:
     prefix, separator, message = source.partition(": ")
-    if separator and prefix in ("Suggestion", "Caution", "Timing", "Observation", "Plant Condition"):
+    if separator and prefix in (
+        "Suggestion", "Caution", "Timing", "Observation", "Plant Condition", "Plant Plan", "Plant Attributes",
+    ):
         return f"{display.translate(prefix)}: {display.translate(message)}"
     return display.translate(source)
 
@@ -187,15 +197,31 @@ def _spoken_summary(lines: Iterable[str | SummaryMessage], display: DisplayLocal
                      for phrase in phrases if phrase)
 
 
-def compose_selected_date(config: BiodynamicConfig, day: date, display: DisplayLocale) -> str:
-    guidance = _daily_summary_sections(day, config=config, guidance_only=True)
+def compose_selected_date(
+    config: BiodynamicConfig, day: date, display: DisplayLocale,
+    *, plantings: list[dict[str, object]] | None = None,
+) -> str:
+    guidance = _daily_summary_sections(day, config=config, plantings=plantings, guidance_only=True)
     date_message = SummaryMessage("Date: {date}", date=SummaryValue("date", day.isoformat()))
     return _spoken_summary([date_message, *guidance[0]], display)
 
 
-def due_announcements(rules: list[Announcement], local: datetime) -> list[Announcement]:
+def due_announcements(
+    rules: list[Announcement], local: datetime, config: BiodynamicConfig | None = None,
+) -> list[Announcement]:
+    eligible = [rule for rule in rules if rule.enabled and local.weekday() in rule.weekdays]
+    solar_due = set()
+    if config is not None and any(rule.schedule != "time" for rule in eligible):
+        utc_minute = local.astimezone(timezone.utc).replace(second=0, microsecond=0)
+        solar_due = {
+            name for name, event in local_sun_events(local.date(), config).items()
+            if event is not None and event.astimezone(timezone.utc).replace(second=0, microsecond=0) == utc_minute
+        }
     minute = local.strftime("%H:%M")
-    return [rule for rule in rules if rule.enabled and rule.time == minute and local.weekday() in rule.weekdays]
+    return [
+        rule for rule in eligible
+        if (rule.time == minute if rule.schedule == "time" else rule.schedule in solar_due)
+    ]
 
 
 @dataclass(frozen=True)
@@ -240,7 +266,8 @@ async def _play_announcement(
         mode = store.load_language_mode()
         display = voice.display_locale(mode)
         if rule is None:
-            text = await asyncio.to_thread(compose_selected_date, config, day, display)
+            plantings = await asyncio.to_thread(store.load_plantings)
+            text = await asyncio.to_thread(compose_selected_date, config, day, display, plantings=plantings)
         else:
             text = await asyncio.to_thread(compose_announcement, rule, config, day, display)
         audio = await asyncio.to_thread(render_speech, text, display, voice.voice)
@@ -276,7 +303,7 @@ async def run_announcements(store: CalendarStore, playback: AnnouncementPlayback
                 voice, rules = store.load_announcement_settings()
                 if voice.voice != "none" and any(rule.enabled for rule in rules) and (config := store.load()):
                     local = datetime.now(timezone.utc).astimezone(ZoneInfo(config.timezone_name))
-                    for rule in due_announcements(rules, local):
+                    for rule in due_announcements(rules, local, config):
                         if playback.queue.full():
                             LOGGER.warning("Announcement queue full. Skipped %s", rule.name)
                         elif store.claim_announcement(rule, local, config.timezone_name):

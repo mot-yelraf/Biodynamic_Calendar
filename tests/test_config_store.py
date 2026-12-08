@@ -169,6 +169,50 @@ def test_saved_ip_location_does_not_call_providers_on_normal_load(monkeypatch, t
     assert detected.config.latitude == 32.79
 
 
+def test_startup_detects_an_unset_location_and_preserves_a_manual_override(monkeypatch, tmp_path):
+    store = config_store.ConfigStore(tmp_path)
+    store.save_language_mode("english")
+    automatic = BiodynamicConfig(32.79, -108.2749, "America/Denver")
+    manual = BiodynamicConfig(0, 10, "UTC")
+    calls = []
+
+    def detect(**kwargs):
+        calls.append(kwargs)
+        return config_store.DetectedLocation(automatic, source="ip", provider="ipapi.co")
+
+    monkeypatch.setattr(config_store, "_detect_location_from_ip", detect)
+    assert store.bootstrap_auto_location().config == automatic
+    assert store.load() == automatic
+    assert store.load_language_mode() == "english"
+    store.save(manual)
+    assert config_store.ConfigStore(tmp_path).bootstrap_auto_location().config == manual
+    assert len(calls) == 1
+
+
+def test_startup_detection_cannot_overwrite_a_manual_save_made_during_lookup(monkeypatch, tmp_path):
+    store = config_store.ConfigStore(tmp_path)
+    manual = BiodynamicConfig(0, 10, "UTC")
+
+    def detect(**_kwargs):
+        config_store.ConfigStore(tmp_path).save(manual)
+        return config_store.DetectedLocation(BiodynamicConfig(32.79, -108.2749, "America/Denver"), source="ip")
+
+    monkeypatch.setattr(config_store, "_detect_location_from_ip", detect)
+    assert store.bootstrap_auto_location().config == manual
+    assert store.load() == manual
+
+
+def test_failed_location_reset_keeps_saved_coordinates(monkeypatch, tmp_path):
+    store = config_store.ConfigStore(tmp_path)
+    manual = BiodynamicConfig(0, 10, "UTC")
+    store.save(manual)
+    monkeypatch.setattr(config_store, "_detect_location_from_ip",
+                        lambda **_kwargs: config_store.DetectedLocation(config=None, source="none"))
+    monkeypatch.setattr(config_store, "_detect_location_from_sensorius_settings", lambda: None)
+    assert not store.reset_location().ok
+    assert store.load() == manual
+
+
 def test_reset_location_saves_detected_config(monkeypatch, tmp_path):
     monkeypatch.setattr(
         config_store,

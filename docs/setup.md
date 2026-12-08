@@ -48,10 +48,11 @@ alert, with details in `~/.biodynamic_calendar/desktop-launch.log` (or under
 ~/Biodynamic_Calendar/run_bd_calendar_gui.sh
 ```
 
-The installer uses the macOS folder browser. Select an existing
-`Biodynamic_Calendar` folder to update it directly, or select a different
-parent folder to create `Biodynamic_Calendar` beneath it. The default is
-`~/Biodynamic_Calendar`. A successful selection is retained in
+The macOS folder browser opens inside the last successful installation when
+it still exists. Click **Choose** to update that installation. If the remembered
+folder is unavailable, the browser opens inside `~/Biodynamic_Calendar` if
+it exists. To install elsewhere, choose an existing `Biodynamic_Calendar` folder
+or a parent folder where the installer can create one. The install path is retained in
 `${XDG_CONFIG_HOME:-${HOME}/.config}/biodynamic-calendar/install-location` for the
 next install. Set
 `BD_CALENDAR_INSTALL_DIR` to bypass the dialog with an exact application path.
@@ -311,7 +312,8 @@ The standalone app stores local runtime JSON under `~/.biodynamic_calendar/`:
 ## Location Reset
 
 The standalone app stores its location in `~/.biodynamic_calendar/config.json`.
-Use **Settings → Location → Detect Location** in the web UI to re-run auto-detection. Detection checks
-saved local Astral settings first, then IP geolocation, and finally the system
-timezone's Astral city lookup.
+On startup, it uses IP geolocation for automatic locations and keeps any manually
+saved location. Use **Settings → Location → Save Location** to save your own
+coordinates and timezone, or **Detect Location** to run detection again. If
+detection fails, the saved location stays in place.
 Changing the saved latitude, longitude, or timezone clears `calendar_cache.json`.
