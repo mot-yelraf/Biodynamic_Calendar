@@ -336,17 +336,9 @@ body.theme-winter {
 .settings-pane[hidden] { display: none; }
 
 .settings-pane-heading {
-  display: flex;
-  gap: 14px;
-  align-items: start;
   margin-bottom: 24px;
   padding-bottom: 18px;
   border-bottom: 1px solid #dce7df;
-}
-
-.settings-pane-heading > span {
-  color: #73a28c;
-  font: 500 1.25rem Georgia, serif;
 }
 
 .settings-pane-heading h3 {
@@ -3139,9 +3131,30 @@ button.announcement-toggle {
   border-top: 1px solid var(--theme-border, #ccd9d0);
 }
 
-.announcement-fields input[type="time"],
-.announcement-fields input[type="text"] {
+.location-grid input,
+.announcement-schedule-grid input,
+.announcement-schedule-grid select {
+  box-sizing: border-box;
   min-width: 0;
+  min-height: 0;
+  height: 24px;
+  padding-block: 0;
+}
+
+.announcement-schedule-grid select {
+  border-color: #c6d6cc;
+  border-radius: 0;
+}
+
+.announcement-schedule-grid label[hidden] {
+  display: none;
+}
+
+@media (min-width: 701px) {
+  .settings-field-grid.location-grid,
+  .settings-field-grid.announcement-schedule-grid {
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  }
 }
 
 .announcement-choices {

@@ -1,8 +1,10 @@
 import asyncio
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from importlib import import_module
+import json
 from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi.testclient import TestClient
 
 from biodynamic_calendar import BiodynamicConfig
@@ -17,6 +19,7 @@ from biodynamic_calendar_app.announcements import (
 )
 from biodynamic_calendar_app.config_store import ConfigStore, DetectedLocation
 from biodynamic_calendar_app.localization import resolve_display_locale
+from biodynamic_calendar_app.sun_info import local_sun_events
 
 
 app_module = import_module("biodynamic_calendar_app.app")
@@ -84,6 +87,44 @@ def test_schedule_matches_local_weekday_and_only_claims_repeated_hour_once(tmp_p
     assert store.claim_announcement(rule, first.replace(day=8), zone.key)
 
 
+def test_solar_schedules_save_without_a_clock_time_and_legacy_rules_still_load(tmp_path):
+    store = ConfigStore(tmp_path)
+    store.config_path.write_text(json.dumps({"announcements": [RULE]}), encoding="utf-8")
+    legacy = store.load_announcement_settings()[1][0]
+    assert (legacy.schedule, legacy.time) == ("time", RULE["time"])
+
+    client = TestClient(app_module.create_app(store))
+    solar = {key: value for key, value in RULE.items() if key != "time"}
+    result = client.put("/api/announcements", json={
+        "announcements": [{**solar, "schedule": "sunrise"}, {**solar, "schedule": "sunset"}],
+    })
+    assert result.status_code == 200
+    saved = ConfigStore(tmp_path).load_announcement_settings()[1]
+    assert [(rule.schedule, rule.time) for rule in saved] == [("sunrise", None), ("sunset", None)]
+    for schedule in ("time", "dawn"):
+        assert client.put("/api/announcements", json={
+            "announcements": [{**solar, "schedule": schedule}],
+        }).status_code == 422
+
+
+def test_solar_schedules_follow_date_location_and_weekdays_and_skip_missing_events():
+    sunrise = Announcement(**{**RULE, "schedule": "sunrise", "time": None})
+    sunset = Announcement(**{**RULE, "schedule": "sunset", "time": None})
+    disabled = Announcement(**{**RULE, "schedule": "sunrise", "enabled": False})
+    monday_only = Announcement(**{**RULE, "schedule": "sunrise", "weekdays": [0]})
+    rules = [sunrise, sunset, disabled, monday_only]
+    for local_day in (date(2026, 6, 21), date(2026, 11, 1)):
+        events = local_sun_events(local_day, CONFIG)
+        morning, evening = events["sunrise"], events["sunset"]
+        assert due_announcements(rules, morning, CONFIG) == [sunrise]
+        assert due_announcements(rules, evening, CONFIG) == [sunset]
+        assert due_announcements(rules, morning - timedelta(minutes=1), CONFIG) == []
+    assert due_announcements(rules, morning, BiodynamicConfig(39.73, -120, CONFIG.timezone_name)) == []
+    tromso = BiodynamicConfig(69.65, 18.95, "Europe/Oslo")
+    polar_noon = datetime(2026, 6, 21, 12, tzinfo=ZoneInfo(tromso.timezone_name))
+    assert due_announcements(rules, polar_noon, tromso) == []
+
+
 def test_compose_selected_calendar_artifacts_and_use_summary_without_user_data(monkeypatch):
     astro = {
         "ok": True, "moon_phase_label": "New Moon", "moon_lit_pct": 2, "moon_rise_today": "07:31",
@@ -121,12 +162,15 @@ def test_compose_selected_calendar_artifacts_and_use_summary_without_user_data(m
     assert "prioritize actual plant health" not in localized
 
 
-def test_scheduler_plays_due_rule_through_host_player(tmp_path, monkeypatch):
+@pytest.mark.parametrize("schedule", ["time", "sunrise", "sunset"])
+def test_scheduler_plays_due_rule_through_host_player(tmp_path, monkeypatch, schedule):
     store = ConfigStore(tmp_path)
     store.save(CONFIG)
     store.save_language_mode("english", voice=VoiceSettings(voice="male"))
-    local_now = datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc)
-    matching = Announcement(**RULE)
+    scheduled_day = date(2026, 11, 1)
+    local_now = (datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc) if schedule == "time"
+                 else local_sun_events(scheduled_day, CONFIG)[schedule].astimezone(timezone.utc))
+    matching = Announcement(**{**RULE, "schedule": schedule})
     disabled = Announcement(**{**RULE, "enabled": False})
     store.save_announcements(AnnouncementList(announcements=[disabled, matching]))
 
@@ -136,7 +180,7 @@ def test_scheduler_plays_due_rule_through_host_player(tmp_path, monkeypatch):
             return local_now.astimezone(tz)
 
     def compose(rule, config, day, display):
-        assert (rule, config, day, display.language) == (matching, CONFIG, date(2026, 11, 1), "en-US")
+        assert (rule, config, day, display.language) == (matching, CONFIG, scheduled_day, "en-US")
         return "Moon Phase: Full Moon."
 
     def render(text, display, voice):
@@ -210,10 +254,13 @@ def test_manual_playback_queues_enabled_rules_in_saved_order(tmp_path, monkeypat
         assert played == [first.name, last.name]
 
 
-def test_selected_date_announcement_is_saved_and_reads_only_requested_guidance(tmp_path, monkeypatch):
+@pytest.mark.parametrize("with_plantings", [False, True])
+def test_selected_date_announcement_is_saved_and_reads_only_requested_guidance(tmp_path, monkeypatch, with_plantings):
     store = ConfigStore(tmp_path)
     store.save(CONFIG)
     store.save_language_mode("english", voice=VoiceSettings(voice="female"))
+    if with_plantings:
+        store.save_planting({"name": "Carrot", "start_date": "2026-12-12", "start_method": "seed"})
     app = app_module.create_app(store)
     spoken = []
 
@@ -257,5 +304,7 @@ def test_selected_date_announcement_is_saved_and_reads_only_requested_guidance(t
     assert len(spoken) == 1
     assert "Date: 2026-12-12" in spoken[0]
     assert "Check root crops for harvest readiness" in spoken[0]
+    assert ("Plant Plan: Scheduled for this date: sow Carrot" in spoken[0]) is with_plantings
+    assert ("Plant Plan:" in spoken[0]) is with_plantings
     assert "Astral" not in spoken[0]
     assert "Moonrise" not in spoken[0]

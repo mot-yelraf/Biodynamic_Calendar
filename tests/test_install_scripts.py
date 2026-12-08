@@ -1,4 +1,8 @@
+import os
+import subprocess
 from pathlib import Path
+
+import pytest
 
 
 def test_bash_install_scripts_write_install_log_with_required_context():
@@ -70,14 +74,60 @@ def test_installers_target_user_runtime_and_include_desktop_launcher():
     assert 'biodynamic-calendar = "biodynamic_calendar_app.desktop:main"' in pyproject
 
 
-def test_macos_installer_uses_native_folder_selection():
+@pytest.mark.parametrize(
+    ("remembered_name", "selected_name", "initial_name", "app_name"),
+    [
+        ("Installed Calendar", "Installed Calendar", "Installed Calendar", "Installed Calendar"),
+        ("Missing Calendar", "Biodynamic_Calendar", "Biodynamic_Calendar", "Biodynamic_Calendar"),
+        ("Installed Calendar", "New Parent", "Installed Calendar", "New Parent/Biodynamic_Calendar"),
+        ("Installed Calendar", None, "Installed Calendar", None),
+    ],
+)
+def test_macos_installer_prefills_native_folder_selection(tmp_path, remembered_name, selected_name, initial_name, app_name):
     script = Path("scripts/install_macos.sh").read_text(encoding="utf-8")
-
-    assert 'osascript - "$initial_parent"' in script
-    assert 'choose folder with prompt "Choose the existing Biodynamic_Calendar folder to update it' in script
-    assert "resolve_selected_install_dir()" in script
-    assert '"$(basename -- "$selected_dir")" == "Biodynamic_Calendar"' in script
-    assert 'APP_DIR="$(resolve_selected_install_dir "$selected_parent")"' in script
+    # Run the folder selection phase without installing files or launching a native window.
+    selection, separator, _ = script.partition('\nVENV_DIR=')
+    assert separator
+    selection = selection.replace(
+        'DEFAULT_APP_DIR="${HOME}/Biodynamic_Calendar"', 'DEFAULT_APP_DIR="$BD_TEST_DEFAULT_APP_DIR"',
+    )
+    fixture_script = tmp_path / "select-install-folder.sh"
+    fixture_script.write_text(selection + '\nprintf "%s\\n" "$APP_DIR"\n', encoding="utf-8")
+    config_dir = tmp_path / "config"
+    state_file = config_dir / "biodynamic-calendar" / "install-location"
+    state_file.parent.mkdir(parents=True)
+    state_file.write_text(f"{tmp_path / remembered_name}\n", encoding="utf-8")
+    for folder in ("Installed Calendar", "Biodynamic_Calendar", "New Parent"):
+        (tmp_path / folder).mkdir()
+    picker = tmp_path / "osascript"
+    picker.write_text(
+        '#!/bin/sh\n'
+        'test "$1" = - || exit 2\n'
+        'printf "%s\\n" "$2" > "$BD_TEST_PICKER_LOG"\n'
+        'if [ -z "$BD_TEST_SELECTED_DIR" ]; then exit 1; fi\n'
+        'printf "%s/\\n" "$BD_TEST_SELECTED_DIR"\n',
+        encoding="utf-8",
+    )
+    picker.chmod(0o755)
+    result = subprocess.run(
+        ["bash", str(fixture_script)], capture_output=True, text=True,
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "XDG_CONFIG_HOME": str(config_dir),
+            "BD_CALENDAR_INSTALL_DIR": "",
+            "BD_TEST_DEFAULT_APP_DIR": str(tmp_path / "Biodynamic_Calendar"),
+            "BD_TEST_PICKER_LOG": str(tmp_path / "picker-location"),
+            "BD_TEST_SELECTED_DIR": str(tmp_path / selected_name) if selected_name else "",
+        },
+    )
+    assert (tmp_path / "picker-location").read_text(encoding="utf-8").strip() == str(tmp_path / initial_name)
+    if app_name is None:
+        assert result.returncode == 1
+        assert "installation was cancelled" in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == str(tmp_path / app_name)
 
 
 def test_linux_installer_prefers_native_folder_selection():

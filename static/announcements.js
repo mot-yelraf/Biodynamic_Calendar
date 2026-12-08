@@ -78,11 +78,13 @@ function appendRule(rule, expanded = false) {
   const card = template.content.firstElementChild.cloneNode(true);
   if (rule.id) card.dataset.id = rule.id;
   const name = card.querySelector('[name="name"]');
+  const schedule = card.querySelector('[name="schedule"]');
   const time = card.querySelector('[name="time"]');
   const fields = card.querySelector(".announcement-fields");
   const toggle = card.querySelector(".announcement-toggle");
   name.value = rule.name;
-  time.value = rule.time;
+  schedule.value = rule.schedule ?? "time";
+  time.value = rule.time ?? "";
   card.querySelector('[name="enabled"]').checked = rule.enabled;
   for (const input of card.querySelectorAll('[name="weekdays"]')) {
     input.checked = rule.weekdays.includes(Number(input.value));
@@ -93,13 +95,22 @@ function appendRule(rule, expanded = false) {
 
   function updateTitle() {
     card.querySelector("[data-announcement-name]").textContent = name.value.trim() || t("New Announcement");
-    card.querySelector("[data-announcement-time]").textContent = time.value ? clock(time.value) : "";
+    card.querySelector("[data-announcement-time]").textContent = schedule.value === "time"
+      ? (time.value ? clock(time.value) : "")
+      : schedule.selectedOptions[0].textContent;
+  }
+  function updateSchedule() {
+    const fixedTime = schedule.value === "time";
+    time.closest("label").hidden = !fixedTime;
+    time.disabled = !fixedTime;
+    updateTitle();
   }
   function expand(open) {
     fields.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
   }
   name.addEventListener("input", updateTitle);
+  schedule.addEventListener("change", updateSchedule);
   time.addEventListener("input", updateTitle);
   card.addEventListener("invalid", () => expand(true), true);
   toggle.addEventListener("click", () => expand(fields.hidden));
@@ -108,7 +119,7 @@ function appendRule(rule, expanded = false) {
     updateAddButton();
     addButton.focus();
   });
-  updateTitle();
+  updateSchedule();
   expand(expanded);
   ruleList.append(card);
   if (expanded) name.focus();
@@ -118,7 +129,8 @@ function readRule(card) {
   return {
     ...(card.dataset.id ? { id: card.dataset.id } : {}),
     name: card.querySelector('[name="name"]').value.trim(),
-    time: card.querySelector('[name="time"]').value,
+    schedule: card.querySelector('[name="schedule"]').value,
+    time: card.querySelector('[name="time"]').value || null,
     enabled: card.querySelector('[name="enabled"]').checked,
     weekdays: Array.from(card.querySelectorAll('[name="weekdays"]:checked'), (input) => Number(input.value)),
     actions: Array.from(card.querySelectorAll('[name="actions"]:checked'), (input) => input.value),
@@ -159,7 +171,7 @@ rulesForm.addEventListener("submit", async (event) => {
     return;
   }
   // Freeze the submitted draft until saved IDs can be applied to the same cards.
-  const controls = Array.from(rulesForm.querySelectorAll("button, input")).filter((control) => !control.disabled);
+  const controls = Array.from(rulesForm.querySelectorAll("button, input, select")).filter((control) => !control.disabled);
   controls.forEach((control) => { control.disabled = true; });
   try {
     const response = await fetch("/api/announcements", jsonRequest("PUT", { announcements, selected_date_enabled }));
@@ -182,12 +194,9 @@ rulesForm.addEventListener("submit", async (event) => {
   }
 });
 
-document.getElementById("calendar").addEventListener("click", (event) => {
+document.addEventListener("calendar-date-selected", (event) => {
   if (!selectedDateEnabled || languageForm.dataset.voice === "none") return;
-  const day = event.target instanceof Element ? event.target.closest(".bio-day")?.dataset.date : null;
-  if (day) {
-    void fetch("/api/announcements/selected-date", jsonRequest("POST", { day })).catch(() => {});
-  }
+  void fetch("/api/announcements/selected-date", jsonRequest("POST", { day: event.detail })).catch(() => {});
 });
 
 playButton.addEventListener("click", async () => {

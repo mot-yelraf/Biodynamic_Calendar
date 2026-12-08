@@ -32,7 +32,7 @@ The header shows **Biodynamic Calendar**, the local date and time, then a row wi
 ## Quickstart
 
 1. Open **Settings**.
-2. In **Location**, verify latitude, longitude, and timezone, then select **Save Location**. Select **Detect Location** if you want the server to determine them automatically.
+2. In **Location**, verify the latitude, longitude, and timezone filled in by automatic detection. To choose a different location or enter values when detection is unavailable, edit the fields and select **Save Location**.
 3. Confirm the saved location in Settings, then close it and check the displayed date and current month.
 4. Select a calendar day to see its biodynamic summary, time segments, and daily guidance.
 5. Expand **Plantings** to add a crop plan, or expand **Note** to record observations for that day.
@@ -47,7 +47,7 @@ The desktop dashboard has an astronomy area across the top, the month calendar b
 
 Hover over an icon to see what it does.
 
-- <img src="screenshots/user-guide/icons/settings.svg" alt="" width="18" height="18"> The **settings gear** opens Settings with Location, Appearance, Language & Voice, and Data.
+- <img src="screenshots/user-guide/icons/settings.svg" alt="" width="18" height="18"> The **settings gear** opens the first Settings section in alphabetical order. In English, the order is Appearance, Data, Language & Voice, and Location.
 - <img src="screenshots/user-guide/icons/megaphone.svg" alt="" width="18" height="18"> The **megaphone** plays all enabled announcements through the calendar host.
 - <img src="screenshots/user-guide/icons/scenery.svg" alt="" width="18" height="18"> The **scenery image** displays the current seasonal valley background.
 - <img src="screenshots/user-guide/icons/printer.svg" alt="" width="18" height="18"> The **printer** opens a print-friendly report for the displayed month.
@@ -200,7 +200,7 @@ Select **Settings** in the header. Each pane saves independently. A save in one 
 
 Latitude, longitude, and timezone must describe the same place. An incorrect timezone can shift day boundaries, event times, month selection, and the meaning of "today" even when the coordinates are correct.
 
-Automatic detection first tries IP geolocation and may fall back to compatible Sensorius settings or the system timezone city. IP-based results are approximate; verify all three fields after detection.
+At startup, the server uses IP geolocation when there is no manually saved location. If detection succeeds after the page opens, Settings fills in the fields automatically while preserving any edits in progress. IP-based results are approximate. A manually saved location takes precedence on future starts.
 
 ### Language & Voice
 
@@ -215,13 +215,15 @@ Choose **Female** or **Male** and select **Test Voice** to hear a sample on the 
 #### Announcements
 
 1. In **Language & Voice**, select **Add Announcement**.
-2. Name the announcement, set its time, and choose the days of the week.
+2. Name the announcement and choose **Time**, **Sunrise**, or **Sunset** under **Schedule**. Enter a clock time if you chose **Time**, then choose the days of the week.
 3. Choose what to announce. You can select Moon Attributes, Planetary Aspects, Moon Phase, Moonrise and Moonset, and the day’s Summary. The spoken summary omits saved plantings and notes.
 4. New announcements start disabled. Check **Enabled** on an announcement’s title row, then select **Save Announcements** to activate it. Clear **Enabled** to pause it or select **Remove Announcement** to delete it, then save.
 
 Select the dashboard’s **megaphone** to play every enabled announcement immediately in saved order. The megaphone becomes available when at least one enabled announcement is saved. Scheduled announcements use the calendar location’s time zone and the computer running the calendar’s audio output. The calendar server needs to be running at the scheduled time. Its browser window can be closed.
 
-**Announce Selected Date** is a permanent option in the Announcements list. Enable it and select **Save Announcements**. With a voice selected, clicking or pressing Enter on a date in the monthly calendar reads that day’s biodynamic guidance through the host. The spoken guidance leaves out the Summary’s **Astral details**.
+Sunrise and sunset schedules follow the event at the configured location on each enabled day. If the event does not occur on that day, the announcement is skipped.
+
+**Announce Selected Date** is a permanent option in the Announcements list. Enable it and select **Save Announcements**. With a voice selected, choosing a different date in the monthly calendar or **Twelve-Month Overview** automatically reads that day’s biodynamic guidance through the calendar host, including **Plant guidance** when you have saved plantings. The spoken guidance leaves out the Summary’s **Astral details**.
 
 ### Data
 

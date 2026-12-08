@@ -47,6 +47,61 @@ function successfulMonth(monthKey = '2026-09') {
   };
 }
 
+test('fills Settings after startup location detection and preserves manual edits', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-09-15T16:00:00Z') });
+  let ready = false;
+  let calendarRequests = 0;
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/calendar') {
+      calendarRequests += 1;
+      await route.fulfill({ json: ready ? successfulMonth() : { ok: false, reason: 'config_missing' } });
+    } else if (url.pathname === '/api/calendar-range') {
+      await route.fulfill({ json: { ok: true, months: [] } });
+    } else if (url.pathname === '/api/daily-summary') {
+      await route.fulfill({ json: { ok: true, date: url.searchParams.get('day'), summary: 'Suggestion: Tend roots.' } });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto('/');
+  await expect(page.getByText('Set latitude, longitude, and timezone to load the calendar.')).toBeVisible();
+  await page.getByRole('button', { name: 'Open Settings' }).click();
+  await page.getByRole('tab', { name: 'Location' }).click();
+  const latitude = page.getByLabel('Latitude');
+  await expect(latitude).toHaveValue('');
+  ready = true;
+  await page.clock.runFor(60_000);
+  await expect(latitude).toHaveValue('39.73920');
+  await expect(page.getByLabel('Longitude')).toHaveValue('-104.99030');
+  await expect(page.getByLabel('Timezone', { exact: true })).toHaveValue('America/Denver');
+  await expect(page.locator('#dailySummary')).toContainText('Tend roots.');
+  const fields = page.locator('#configForm .location-grid input');
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [timezone, lat, lon] = await fields.evaluateAll((inputs) => inputs.map((input) => {
+      const { x, y, height } = input.getBoundingClientRect();
+      return { name: input.getAttribute('name'), x, y, height };
+    }));
+    expect([timezone.name, lat.name, lon.name]).toEqual(['timezone_name', 'latitude', 'longitude']);
+    expect([timezone.height, lat.height, lon.height]).toEqual([24, 24, 24]);
+    if (width === 1280) {
+      expect(timezone.y).toBe(lat.y);
+      expect(lat.y).toBe(lon.y);
+      expect(timezone.x).toBeLessThan(lat.x);
+      expect(lat.x).toBeLessThan(lon.x);
+    } else {
+      expect(timezone.y).toBeLessThan(lat.y);
+      expect(lat.y).toBeLessThan(lon.y);
+    }
+  }
+  await latitude.fill('0');
+  const requestsBeforeRefresh = calendarRequests;
+  await page.clock.runFor(60_000);
+  await expect.poll(() => calendarRequests).toBeGreaterThan(requestsBeforeRefresh);
+  await expect(latitude).toHaveValue('0');
+});
+
 test('Selected Day sun information follows selection, caches, and handles unavailable events', async ({ page }, testInfo) => {
   let releaseOldRequest;
   const oldRequest = new Promise((resolve) => { releaseOldRequest = resolve; });
@@ -301,10 +356,11 @@ test('loads the local app shell and opens Settings without browser errors', asyn
 
   await page.getByRole('button', { name: 'Open Settings' }).click();
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Location' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Appearance' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-pane="appearance"]')).toBeVisible();
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   const tabs = dialog.getByRole('tab');
-  expect(await tabs.allTextContents()).toEqual(['Location', 'Appearance', 'Language & Voice', 'Data']);
+  expect(await tabs.allTextContents()).toEqual(['Appearance', 'Data', 'Language & Voice', 'Location']);
   const languageTab = dialog.getByRole('tab', { name: 'Language & Voice' });
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
@@ -546,6 +602,9 @@ test('localizes live calendar text and saves language in Language & Voice', asyn
     await arPage.setViewportSize({ width: 320, height: 900 });
     expect(await arPage.locator('html').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBeTruthy();
     await arPage.locator('.settings-trigger').click();
+    expect(await arPage.getByRole('tab').allTextContents()).toEqual(['البيانات', 'اللغة والصوت', 'المظهر', 'الموقع']);
+    await expect(arPage.getByRole('tab', { name: 'البيانات' })).toHaveAttribute('aria-selected', 'true');
+    await expect(arPage.locator('[data-pane="data"]')).toBeVisible();
     await arPage.getByRole('tab', { name: 'اللغة والصوت' }).click();
     const arabicPane = arPage.locator('[data-pane="language-voice"]');
     await arabicPane.getByRole('button', { name: 'إضافة إعلان صوتي' }).click();
@@ -594,6 +653,9 @@ test('creates and edits announcements in Language & Voice on mobile', async ({ p
     await route.fulfill({ json: { ok: true, ...route.request().postDataJSON() } });
   });
   await page.route('**/api/calendar**', (route) => route.fulfill({ json: successfulMonth() }));
+  await page.route('**/api/calendar-range?**', (route) => route.fulfill({
+    json: { ok: true, months: [successfulMonth(), successfulMonth('2026-10')] },
+  }));
   await page.route('**/api/announcements', async (route) => {
     const { announcements, selected_date_enabled } = route.request().postDataJSON();
     rules = announcements.map((rule, index) => ({ id: String(index), ...rule }));
@@ -624,7 +686,30 @@ test('creates and edits announcements in Language & Voice on mobile', async ({ p
   await expect(permanent.getByRole('button', { name: 'Remove Announcement' })).toHaveCount(0);
   await expect(firstEnabled).not.toBeChecked();
   await first.getByLabel('Name').fill('Morning moon');
-  await first.getByLabel('Time', { exact: true }).fill('06:45');
+  const schedule = first.getByLabel('Schedule');
+  const clockTime = first.getByLabel('Time', { exact: true });
+  await expect(schedule).toHaveValue('time');
+  await clockTime.fill('06:45');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const [nameLabel, scheduleLabel, timeLabel] = await first.locator('.announcement-schedule-grid > label').evaluateAll(
+    (labels) => labels.map((label) => ({ x: label.offsetLeft, y: label.offsetTop })),
+  );
+  expect(nameLabel.y).toBe(scheduleLabel.y);
+  expect(scheduleLabel.y).toBe(timeLabel.y);
+  expect(nameLabel.x).toBeLessThan(scheduleLabel.x);
+  expect(scheduleLabel.x).toBeLessThan(timeLabel.x);
+  const [nameHeight, scheduleHeight, timeHeight] = await first.locator('.announcement-schedule-grid :is(input, select)').evaluateAll(
+    (controls) => controls.map((control) => control.getBoundingClientRect().height),
+  );
+  expect(nameHeight).toBe(24);
+  expect(scheduleHeight).toBe(24);
+  expect(timeHeight).toBe(24);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await schedule.selectOption('sunrise');
+  await expect(clockTime).toBeHidden();
+  await expect(first.locator('.announcement-toggle')).toContainText('Sunrise');
+  await schedule.selectOption('time');
+  await expect(clockTime).toHaveValue('06:45');
   await first.getByLabel('Sunday').uncheck();
   await first.getByLabel('Moon Phase', { exact: true }).check();
   await expect(first.getByLabel('Plantings')).toHaveCount(0);
@@ -638,7 +723,7 @@ test('creates and edits announcements in Language & Voice on mobile', async ({ p
   await expect(firstEnabled).toBeChecked();
   expect(rules).toHaveLength(1);
   expect(rules[0]).toMatchObject({
-    enabled: true, time: '06:45', weekdays: [0, 1, 2, 3, 4, 5], actions: ['moon_phase'],
+    enabled: true, schedule: 'time', time: '06:45', weekdays: [0, 1, 2, 3, 4, 5], actions: ['moon_phase'],
   });
   await page.getByRole('button', { name: 'Close Settings' }).click();
   const played = page.waitForResponse((response) => response.url().endsWith('/api/announcements/play'));
@@ -654,11 +739,16 @@ test('creates and edits announcements in Language & Voice on mobile', async ({ p
   await pane.getByRole('button', { name: 'Add Announcement' }).click();
   const second = pane.locator('#announcementList .announcement-card').nth(1);
   await second.getByLabel('Name').fill('Daily summary');
+  await second.getByLabel('Schedule').selectOption('sunset');
+  await expect(second.getByLabel('Time', { exact: true })).toBeHidden();
   await second.getByLabel('Summary', { exact: true }).check();
   await expect(second.getByLabel('Enabled')).not.toBeChecked();
   await save.click();
   await expect(megaphone).toBeDisabled();
-  expect(rules).toMatchObject([{ enabled: false, name: 'Morning moon' }, { enabled: false, name: 'Daily summary' }]);
+  expect(rules).toMatchObject([
+    { enabled: false, name: 'Morning moon', schedule: 'time' },
+    { enabled: false, name: 'Daily summary', schedule: 'sunset' },
+  ]);
   await second.getByRole('button', { name: 'Remove Announcement' }).click();
   await save.click();
   await expect.poll(() => rules).toMatchObject([{ id: '0', enabled: false, name: 'Morning moon' }]);
@@ -673,8 +763,13 @@ test('creates and edits announcements in Language & Voice on mobile', async ({ p
   await page.getByRole('button', { name: 'Close Settings' }).click();
   await page.locator('#calendar [data-date="2026-09-17"]').click();
   await expect.poll(() => selectedDates).toEqual(['2026-09-17']);
+  await page.locator('#calendar [data-date="2026-09-17"]').click();
   await page.locator('#calendar [data-date="2026-09-19"]').press('Enter');
   await expect.poll(() => selectedDates).toEqual(['2026-09-17', '2026-09-19']);
+  await page.getByText('Twelve-Month Overview', { exact: true }).click();
+  await page.locator('#rangeCalendar [data-date="2026-10-10"]').click();
+  await expect(page.locator('#calendar [data-date="2026-10-10"]')).toHaveClass(/\bselected\b/);
+  await expect.poll(() => selectedDates).toEqual(['2026-09-17', '2026-09-19', '2026-10-10']);
 
   await page.getByRole('button', { name: 'Open Settings' }).click();
   await page.getByRole('tab', { name: 'Language & Voice' }).click();
@@ -682,8 +777,8 @@ test('creates and edits announcements in Language & Voice on mobile', async ({ p
   await save.click();
   await expect(save).toBeEnabled();
   await page.getByRole('button', { name: 'Close Settings' }).click();
-  await page.locator('#calendar [data-date="2026-09-20"]').click();
-  expect(selectedDates).toEqual(['2026-09-17', '2026-09-19']);
+  await page.locator('#calendar [data-date="2026-10-11"]').click();
+  expect(selectedDates).toEqual(['2026-09-17', '2026-09-19', '2026-10-10']);
 });
 
 test('configures calendar archives in a responsive Data pane', async ({ page }) => {

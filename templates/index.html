@@ -340,22 +340,25 @@
       <div class="settings-layout">
         <aside class="settings-menu">
           <nav class="settings-tabs" aria-label="{{ t("Settings sections") }}" role="tablist" aria-orientation="vertical">
-            <button type="button" class="settings-tab is-active" data-settings-pane="location" role="tab" aria-selected="true">{{ t("Location") }}</button>
-            <button type="button" class="settings-tab" data-settings-pane="appearance" role="tab" aria-selected="false">{{ t("Appearance") }}</button>
-            <button type="button" class="settings-tab" data-settings-pane="language-voice" role="tab" aria-selected="false">{{ t("Language & Voice") }}</button>
+            <button type="button" class="settings-tab is-active" data-settings-pane="appearance" role="tab" aria-selected="true">{{ t("Appearance") }}</button>
             <button type="button" class="settings-tab" data-settings-pane="data" role="tab" aria-selected="false">{{ t("Data") }}</button>
+            <button type="button" class="settings-tab" data-settings-pane="language-voice" role="tab" aria-selected="false">{{ t("Language & Voice") }}</button>
+            <button type="button" class="settings-tab" data-settings-pane="location" role="tab" aria-selected="false">{{ t("Location") }}</button>
           </nav>
           <p id="status" class="settings-status" aria-live="polite">{{ t("Save changes within each section.") }}</p>
           <img class="settings-studio-logo" src="/static/peace-hill-studios-512.png" alt="Peace Hill Studios" width="512" height="512">
         </aside>
         <div class="settings-content">
-          <section class="settings-pane is-active" data-pane="location">
-            <div class="settings-pane-heading"><span>01</span><div><h3>{{ t("Place & coordinates") }}</h3><p>{{ t("Set the location used for local astronomy and biodynamic times.") }}</p></div></div>
+          <section class="settings-pane" data-pane="location" hidden>
+            <div class="settings-pane-heading">
+              <h3>{{ t("Place & coordinates") }}</h3>
+              <p>{{ t("Set the location used for local astronomy and biodynamic times.") }}</p>
+            </div>
             <form id="configForm" class="settings-form">
-              <div class="settings-field-grid">
+              <div class="settings-field-grid location-grid">
+                <label>{{ t("Timezone") }}<input name="timezone_name" type="text" value="{{ config.timezone_name if config else '' }}" placeholder="America/Denver" required></label>
                 <label>{{ t("Latitude") }}<input name="latitude" type="number" min="-90" max="90" step="0.00001" value="{{ '%.5f'|format(config.latitude) if config else '' }}" required></label>
                 <label>{{ t("Longitude") }}<input name="longitude" type="number" min="-180" max="180" step="0.00001" value="{{ '%.5f'|format(config.longitude) if config else '' }}" required></label>
-                <label class="wide">{{ t("Timezone") }}<input name="timezone_name" type="text" value="{{ config.timezone_name if config else '' }}" placeholder="America/Denver" required></label>
               </div>
               <div class="settings-pane-actions">
                 <button type="button" id="resetLocationBtn" class="secondary-btn"><span class="button-label">{{ t("Detect Location") }}</span><span class="button-spinner" aria-hidden="true"></span></button>
@@ -387,7 +390,8 @@
             </form>
             <form id="announcementsForm" class="settings-form announcements-form" data-limit="{{ max_announcements }}">
               <div class="settings-pane-heading">
-                <div><h3>{{ t("Announcements") }}</h3><p>{{ t("Schedules use the calendar location’s time zone and play through the calendar host’s audio output.") }}</p></div>
+                <h3>{{ t("Announcements") }}</h3>
+                <p>{{ t("Schedules use the calendar location’s time zone and play through the calendar host’s audio output.") }}</p>
               </div>
               <section id="selectedDateAnnouncement" class="announcement-card" aria-labelledby="selectedDateAnnouncementTitle">
                 <div class="announcement-title">
@@ -417,8 +421,15 @@
                   <label class="announcement-check"><input type="checkbox" name="enabled">{{ t("Enabled") }}</label>
                 </div>
                 <div class="announcement-fields" hidden>
-                  <div class="settings-field-grid">
+                  <div class="settings-field-grid announcement-schedule-grid">
                     <label>{{ t("Name") }}<input name="name" type="text" maxlength="80" required></label>
+                    <label>{{ t("Schedule") }}
+                      <select name="schedule">
+                        <option value="time">{{ t("Time") }}</option>
+                        <option value="sunrise">{{ t("Sunrise") }}</option>
+                        <option value="sunset">{{ t("Sunset") }}</option>
+                      </select>
+                    </label>
                     <label>{{ t("Time") }}<input name="time" type="time" required></label>
                   </div>
                   <fieldset class="announcement-choices">
@@ -486,8 +497,11 @@
               </div>
             </form>
           </section>
-          <section class="settings-pane" data-pane="appearance" hidden>
-            <div class="settings-pane-heading"><span>02</span><div><h3>{{ t("Seasonal valley") }}</h3><p>{{ t("Choose one season or let the scenery follow the calendar automatically.") }}</p></div></div>
+          <section class="settings-pane is-active" data-pane="appearance">
+            <div class="settings-pane-heading">
+              <h3>{{ t("Seasonal valley") }}</h3>
+              <p>{{ t("Choose one season or let the scenery follow the calendar automatically.") }}</p>
+            </div>
             <form id="appearanceForm" class="appearance-form">
               <div class="theme-picker">
                 <label class="theme-option theme-option-auto">
