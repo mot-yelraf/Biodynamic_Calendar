@@ -1,6 +1,6 @@
 # Biodynamic summary hints in Sensorius
 
-The Biodynamic Calendar daily summary now uses local calendar segments to time
+The Ponoma daily summary now uses local calendar segments to time
 recommendations, keeps crop guidance with the planting that generated it, and
 labels the activity group **Recommended activities**. This guide describes the
 behavior to port into Sensorius and the cases to check for parity.

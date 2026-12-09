@@ -5,7 +5,10 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 RUNTIME_DIR="$SCRIPT_DIR"
 PYTHON_BIN="$RUNTIME_DIR/.venv/bin/python"
 
-INSTALLED_RUNTIME="${BD_CALENDAR_INSTALL_DIR:-${HOME}/Biodynamic_Calendar}"
+INSTALLED_RUNTIME="${BD_CALENDAR_INSTALL_DIR:-${HOME}/Ponoma}"
+if [[ -z "${BD_CALENDAR_INSTALL_DIR:-}" && ! -x "$INSTALLED_RUNTIME/.venv/bin/python" ]]; then
+  INSTALLED_RUNTIME="${HOME}/Biodynamic_Calendar"
+fi
 INSTALLED_PYTHON="$INSTALLED_RUNTIME/.venv/bin/python"
 if {
   [ ! -x "$PYTHON_BIN" ] || ! "$PYTHON_BIN" -c 'import webview' >/dev/null 2>&1

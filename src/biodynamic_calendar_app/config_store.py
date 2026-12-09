@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import json
@@ -65,6 +67,26 @@ def _normalize_appearance_theme(value: object) -> str:
 def _store_lock(root: Path) -> threading.RLock:
     with _STORE_LOCKS_GUARD:
         return _STORE_LOCKS.setdefault(root, threading.RLock())
+
+
+@contextmanager
+def _lock_announcement_claims(path: Path) -> Iterator[None]:
+    # Lock a separate file so replacing the JSON ledger keeps the lock in place.
+    with path.open("a+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            yield
 
 
 def _write_json_atomic(path: Path, payload: object) -> None:
@@ -155,7 +177,7 @@ class CalendarStore(Protocol):
     def load_announcement_settings(self) -> tuple[VoiceSettings, list[Announcement]]: ...
     def load_selected_date_announcement(self) -> bool: ...
     def save_announcements(self, settings: AnnouncementList) -> bool: ...
-    def claim_announcement(self, rule: Announcement, local: datetime, zone: str) -> bool: ...
+    def claim_announcement(self, rule: Announcement, local: datetime) -> bool: ...
 
 
 def _valid_timezone_name(value: object) -> str | None:
@@ -593,6 +615,7 @@ class ConfigStore:
         self.notes_path = self.root / "notes.json"
         self.plantings_path = self.root / "plantings.json"
         self.calendar_cache_path = self.root / "calendar_cache.json"
+        self.announcement_claims_path = self.root / "announcement_claims.json"
 
     def _read_raw_config(self) -> dict[str, object] | None:
         if not self.config_path.exists():
@@ -659,19 +682,26 @@ class ConfigStore:
             self._write_raw_config(raw)
             return raw.get("selected_date_announcement") is True
 
-    def claim_announcement(self, rule: Announcement, local: datetime, zone: str) -> bool:
-        occurrence = f"{local:%Y-%m-%d %H:%M} {zone}"
-        with self._store_lock:
-            raw = self._read_raw_config() or {}
-            claims = raw.get("announcement_claims")
+    def claim_announcement(self, rule: Announcement, local: datetime) -> bool:
+        day = local.date().isoformat()
+        with _lock_announcement_claims(self.announcement_claims_path.with_suffix(".lock")):
+            try:
+                claims = json.loads(self.announcement_claims_path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                legacy = (self._read_raw_config() or {}).get("announcement_claims")
+                claims = {
+                    rule_id: _valid_date_text(occurrence.split(" ", 1)[0])
+                    for rule_id, occurrence in legacy.items()
+                    if isinstance(occurrence, str)
+                } if isinstance(legacy, dict) else {}
             if not isinstance(claims, dict):
-                claims = {}
+                raise StorageReadError("Scheduled announcement claims have an invalid format.")
             rule_id = str(rule.id)
-            if claims.get(rule_id) == occurrence:
+            # A clock or timezone change can revisit a date that already passed.
+            if _valid_date_text(claims.get(rule_id)) >= day:
                 return False
-            claims[rule_id] = occurrence
-            raw["announcement_claims"] = claims
-            self._write_raw_config(raw)
+            claims[rule_id] = day
+            _write_json_atomic(self.announcement_claims_path, claims)
             return True
 
     def save_appearance_theme(self, theme: object) -> str:

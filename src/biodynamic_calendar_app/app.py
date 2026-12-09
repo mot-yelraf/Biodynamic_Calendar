@@ -462,7 +462,7 @@ def create_app(
                 archive_task.cancel()
                 await asyncio.gather(archive_task, return_exceptions=True)
 
-    app = FastAPI(title="Biodynamic Calendar", lifespan=app_lifespan)
+    app = FastAPI(title="Ponoma", lifespan=app_lifespan)
     archives = ArchiveService(app_store, getattr(app_store, "root", Path.home() / ".biodynamic_calendar"))
     active_theme_manager = theme_manager or ThemeManager(
         getattr(app_store, "root", Path.home() / ".biodynamic_calendar")

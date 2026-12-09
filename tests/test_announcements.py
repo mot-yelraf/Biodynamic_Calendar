@@ -2,6 +2,7 @@ import asyncio
 from datetime import date, datetime, timedelta, timezone
 from importlib import import_module
 import json
+import multiprocessing
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -82,9 +83,61 @@ def test_schedule_matches_local_weekday_and_only_claims_repeated_hour_once(tmp_p
     assert due_announcements([rule], first.replace(minute=29)) == []
     assert due_announcements([rule], first.replace(day=2)) == []
     assert first.utcoffset() != repeated.utcoffset()
-    assert store.claim_announcement(rule, first, zone.key)
-    assert not ConfigStore(tmp_path).claim_announcement(rule, repeated, zone.key)
-    assert store.claim_announcement(rule, first.replace(day=8), zone.key)
+    assert store.claim_announcement(rule, first)
+    assert not ConfigStore(tmp_path).claim_announcement(rule, repeated)
+    assert store.claim_announcement(rule, first.replace(day=8))
+    assert not store.claim_announcement(rule, first)
+
+
+def test_claims_survive_schedule_and_timezone_changes_on_the_same_local_date(tmp_path):
+    store = ConfigStore(tmp_path)
+    rule = Announcement(**RULE)
+    first = datetime(2026, 11, 1, 1, 30, tzinfo=ZoneInfo(CONFIG.timezone_name))
+    store.config_path.write_text(json.dumps({
+        "announcement_claims": {str(rule.id): "2026-11-01 01:30 America/Denver"},
+    }), encoding="utf-8")
+
+    sunrise = rule.model_copy(update={"schedule": "sunrise", "time": None})
+    sunset = rule.model_copy(update={"schedule": "sunset", "time": None})
+    morning = first.replace(hour=7, tzinfo=ZoneInfo("America/Los_Angeles"))
+    evening = morning.replace(hour=17)
+    assert not store.claim_announcement(sunrise, morning)
+    assert not store.claim_announcement(sunset, evening)
+
+    other = Announcement(**RULE)
+    assert store.claim_announcement(other, evening)
+    store.save(CONFIG)
+    reopened = ConfigStore(tmp_path)
+    assert not reopened.claim_announcement(other, morning)
+    assert not reopened.claim_announcement(rule, evening)
+    assert reopened.claim_announcement(sunrise, morning + timedelta(days=7))
+
+
+def _claim_in_process(root, rule, local, barrier, results):
+    store = ConfigStore(root)
+    barrier.wait(timeout=15)
+    results.put(store.claim_announcement(rule, local))
+
+
+def test_only_one_process_can_claim_a_rule(tmp_path):
+    context = multiprocessing.get_context("spawn")
+    local = datetime(2026, 11, 1, 1, 30, tzinfo=ZoneInfo(CONFIG.timezone_name))
+    results = context.Queue()
+    args = (tmp_path, Announcement(**RULE), local, context.Barrier(2), results)
+    processes = [context.Process(target=_claim_in_process, args=args) for _ in range(2)]
+    try:
+        for process in processes:
+            process.start()
+        assert sorted(results.get(timeout=20) for _ in processes) == [False, True]
+        for process in processes:
+            process.join(timeout=5)
+            assert process.exitcode == 0
+    finally:
+        for process in processes:
+            if process.is_alive():
+                process.terminate()
+                process.join()
+        results.close()
 
 
 def test_solar_schedules_save_without_a_clock_time_and_legacy_rules_still_load(tmp_path):
@@ -207,7 +260,7 @@ def test_scheduler_plays_due_rule_through_host_player(tmp_path, monkeypatch, sch
 
     asyncio.run(run())
     local = local_now.astimezone(ZoneInfo(CONFIG.timezone_name))
-    assert not store.claim_announcement(matching, local, CONFIG.timezone_name)
+    assert not store.claim_announcement(matching, local)
 
 
 def test_manual_playback_queues_enabled_rules_in_saved_order(tmp_path, monkeypatch):

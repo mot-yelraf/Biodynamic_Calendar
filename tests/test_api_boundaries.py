@@ -231,8 +231,8 @@ def test_android_manifest_and_icon_are_served(monkeypatch, tmp_path):
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/json")
     manifest = response.json()
-    assert manifest["name"] == "Biodynamic Calendar"
-    assert manifest["short_name"] == "BD Calendar"
+    assert manifest["name"] == manifest["short_name"] == "Ponoma"
+    assert '<meta name="apple-mobile-web-app-title" content="Ponoma">' in page.text
     assert manifest["id"] == manifest["start_url"] == manifest["scope"] == "/"
     assert manifest["display"] == "standalone"
     assert client.get(manifest["start_url"]).status_code == 200

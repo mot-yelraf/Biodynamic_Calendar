@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Biodynamic Calendar",
-  "short_name": "BD Calendar",
+  "name": "Ponoma",
+  "short_name": "Ponoma",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

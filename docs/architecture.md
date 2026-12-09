@@ -27,7 +27,7 @@
 7. The app attaches local notes and planting plans to the payload.
 8. The frontend renders the month grid, 24-hour gradients, selected-day summary, planting plan, notes, and Sun/Moon position graphics. The live Moon uses observer-local bright-limb and lunar-north rotations over the detailed lunar surface texture.
 
-The default installed runtime is `~/Biodynamic_Calendar`, including its
+The default installed runtime is `~/Ponoma`, including its
 `.venv`. Application data remains separate under `~/.biodynamic_calendar/`.
 
 Runtime is local-first after setup. Internet access is needed to install Python
@@ -70,6 +70,9 @@ receipts are stored beside the daily and weekly folders.
 - `~/.biodynamic_calendar/notes.json`
 - `~/.biodynamic_calendar/plantings.json`
 - `~/.biodynamic_calendar/calendar_cache.json`
+- `~/.biodynamic_calendar/announcement_claims.json` records the latest scheduled
+  playback date claimed per announcement. Server processes coordinate through
+  `announcement_claims.lock` in the same directory.
 - Skyfield ephemeris cache:
   - Linux/rPi: `${XDG_CACHE_HOME:-~/.cache}/biodynamic_calendar/skyfield/`
   - macOS: `~/Library/Caches/biodynamic_calendar/skyfield/`

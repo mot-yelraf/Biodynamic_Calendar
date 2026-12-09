@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for your interest in improving Biodynamic Calendar.
+Thanks for your interest in improving Ponoma.
 
-Biodynamic Calendar is a lightweight, local-first Python project with two
+Ponoma is a lightweight, local-first Python project with two
 deliverables:
 
 - `biodynamic_calendar`: a reusable library for biodynamic calendar and astral
@@ -189,6 +189,6 @@ enough to maintain.
 
 ## License
 
-Contributions to Biodynamic Calendar are provided under the project's GNU
+Contributions to Ponoma are provided under the project's GNU
 General Public License, version 3 only (`GPL-3.0-only`). See [LICENSE](../LICENSE)
 for the complete terms.

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEFAULT_APP_DIR="${HOME}/Biodynamic_Calendar"
+DEFAULT_APP_DIR="${HOME}/Ponoma"
 INSTALL_STATE_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/biodynamic-calendar"
 INSTALL_STATE_FILE="${INSTALL_STATE_DIR}/install-location"
 
@@ -13,6 +13,9 @@ fi
 case "$remembered_app_dir" in
   ""|/) remembered_app_dir="$DEFAULT_APP_DIR" ;;
 esac
+if [[ ! -d "$remembered_app_dir" ]]; then
+  remembered_app_dir="$DEFAULT_APP_DIR"
+fi
 
 choose_install_parent() {
   local initial_parent="$1"
@@ -55,6 +58,15 @@ print(selected)
 PYTHON
 }
 
+resolve_selected_install_dir() {
+  local selected_parent="$1"
+  if [[ -d "$remembered_app_dir" && "$selected_parent" -ef "$(dirname -- "$remembered_app_dir")" ]]; then
+    printf '%s\n' "$remembered_app_dir"
+  else
+    printf '%s/Ponoma\n' "${selected_parent%/}"
+  fi
+}
+
 if [[ -n "${BD_CALENDAR_INSTALL_DIR:-}" ]]; then
   APP_DIR="$BD_CALENDAR_INSTALL_DIR"
 else
@@ -68,12 +80,12 @@ else
     printf 'Biodynamic Calendar installation was cancelled.\n' >&2
     exit 1
   elif [[ "$selection_status" -eq 0 && -n "$selected_parent" ]]; then
-    APP_DIR="${selected_parent%/}/Biodynamic_Calendar"
+    APP_DIR="$(resolve_selected_install_dir "$selected_parent")"
   elif [[ -t 0 ]]; then
     printf 'Install Biodynamic Calendar under which directory? [%s] ' "$initial_parent"
     IFS= read -r selected_parent
     selected_parent="${selected_parent:-$initial_parent}"
-    APP_DIR="${selected_parent%/}/Biodynamic_Calendar"
+    APP_DIR="$(resolve_selected_install_dir "$selected_parent")"
   else
     APP_DIR="$remembered_app_dir"
     printf 'No graphical folder chooser is available; using %s\n' "$APP_DIR"
@@ -335,7 +347,7 @@ mv "$install_state_temp" "$INSTALL_STATE_FILE"
 cat <<EOF
 Ready.
 
-Open Biodynamic Calendar from the application menu, or run:
+Open Ponoma from the application menu, or run:
   $APP_DIR/run_bd_calendar_gui.sh
 
 Start only the LAN server:

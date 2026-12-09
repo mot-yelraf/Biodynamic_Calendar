@@ -15,7 +15,7 @@ network access when it has to download missing ephemeris data.
 
 ## Skyfield Ephemeris
 
-BD Calendar uses Skyfield's `de421.bsp` ephemeris for lunar and solar
+Ponoma uses Skyfield's `de421.bsp` ephemeris for lunar and solar
 calculations. Runtime lookup order is:
 
 1. `BIODYNAMIC_SKYFIELD_DIR/de421.bsp`, when `BIODYNAMIC_SKYFIELD_DIR` is set.
@@ -36,7 +36,7 @@ shared or pre-seeded ephemeris location.
 
 ## macOS
 
-The installer creates `~/Applications/Biodynamic Calendar.app` with the calendar
+The installer creates `~/Applications/Ponoma.app` with the calendar
 icon. Double-click it in Finder or drag it to the Dock to launch the selected
 installation. Reinstalling updates the launcher; uninstalling removes it only
 if it still points to that installation. Launch failures appear in a native
@@ -45,19 +45,19 @@ alert, with details in `~/.biodynamic_calendar/desktop-launch.log` (or under
 
 ```bash
 ./scripts/install_macos.sh
-~/Biodynamic_Calendar/run_bd_calendar_gui.sh
+~/Ponoma/run_bd_calendar_gui.sh
 ```
 
 The macOS folder browser opens inside the last successful installation when
 it still exists. Click **Choose** to update that installation. If the remembered
-folder is unavailable, the browser opens inside `~/Biodynamic_Calendar` if
-it exists. To install elsewhere, choose an existing `Biodynamic_Calendar` folder
-or a parent folder where the installer can create one. The install path is retained in
+folder is unavailable, the browser opens inside `~/Ponoma` if
+it exists. Select an existing installation folder to update it, or choose a
+parent folder where the installer can create `Ponoma`. The install path is retained in
 `${XDG_CONFIG_HOME:-${HOME}/.config}/biodynamic-calendar/install-location` for the
 next install. Set
 `BD_CALENDAR_INSTALL_DIR` to bypass the dialog with an exact application path.
 The native, resizable window
-defaults to 1600 × 1000 and uses the Biodynamic Calendar app icon in the Dock
+defaults to 1600 × 1000 and uses the Ponoma app icon in the Dock
 and app switcher.
 
 Browse on this Mac at `http://127.0.0.1:8765`, or open
@@ -80,19 +80,19 @@ sudo apt install python3 python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4
 
 ```bash
 ./scripts/install_linux.sh
-~/Biodynamic_Calendar/run_bd_calendar_gui.sh
+~/Ponoma/run_bd_calendar_gui.sh
 ```
 
 The Linux installer requires `espeak-ng` and one of `pw-play`, `paplay`, or `aplay`. Scheduled announcements use the audio session of the account running the calendar.
 
 The installer prefers the desktop's native folder browser and creates
-`Biodynamic_Calendar` beneath the selected location, defaulting to
-`~/Biodynamic_Calendar`. It creates its `.venv` with access to the system GTK
+`Ponoma` beneath the selected location, defaulting to
+`~/Ponoma`. It creates its `.venv` with access to the system GTK
 bindings and installs the per-user application menu entry and icon immediately,
 without starting the GUI or enabling auto-start. The entry is saved under
 `${XDG_DATA_HOME:-${HOME}/.local/share}/applications/`. Reinstalling updates it
 to the selected runtime, and uninstalling removes it only if it still points
-to that installation. A successful selection is retained for the next install. Set
+to that installation. Confirming the parent of the last existing installation updates that installation. Set
 `BD_CALENDAR_INSTALL_DIR` to bypass the dialog with an exact application path.
 The retained location is stored in
 `${XDG_CONFIG_HOME:-${HOME}/.config}/biodynamic-calendar/install-location`.
@@ -120,7 +120,7 @@ systemctl --user disable --now biodynamic-calendar.service
 Uninstall the service and installed virtual environment with:
 
 ```bash
-~/Biodynamic_Calendar/scripts/uninstall_linux.sh
+~/Ponoma/scripts/uninstall_linux.sh
 ```
 
 Local JSON data in `~/.biodynamic_calendar/` is preserved by default. Pass
@@ -128,19 +128,20 @@ Local JSON data in `~/.biodynamic_calendar/` is preserved by default. Pass
 
 ## Updating Linux/rPi installs
 
-For hosts that already have Biodynamic Calendar checked out and installed, use
+For hosts that already have Ponoma checked out and installed, use
 the rsync deploy helper from your local checkout. Create a host file with one
 target per line:
 
 ```text
-host | /absolute/path/to/Biodynamic_Calendar
-pi@bdca.local | /home/pi/Biodynamic_Calendar
+host | /absolute/path/to/Ponoma
+pi@bdca.local | /home/pi/Ponoma
 ```
 
 By default the script reads `scripts/bdca_hosts.txt`; that file is ignored by
 git so host-specific paths stay local. Preview changes first:
 
 ```bash
+cd ~/Projects/Ponoma_Calendar
 ./scripts/deploy_bdca --dryrun
 ```
 
@@ -159,7 +160,7 @@ After rsyncing an updated checkout onto the Linux host, run the installer from
 the updated repo when dependencies or service setup changed:
 
 ```bash
-cd /path/to/Biodynamic_Calendar
+cd /path/to/Ponoma
 ./scripts/install_linux.sh
 ```
 
@@ -190,13 +191,13 @@ ps -ef | grep biodynamic-calendar-server
 If you skip auto-start, start the desktop application manually:
 
 ```bash
-~/Biodynamic_Calendar/run_bd_calendar_gui.sh
+~/Ponoma/run_bd_calendar_gui.sh
 ```
 
 To run only the LAN server, use:
 
 ```bash
-~/Biodynamic_Calendar/run_bd_calendar_server.sh
+~/Ponoma/run_bd_calendar_server.sh
 ```
 
 Browse on this computer at `http://127.0.0.1:8765`, or open
@@ -213,17 +214,17 @@ The installer installs eSpeak NG through WinGet if needed. If WinGet is unavaila
 
 ```powershell
 ./scripts/install_windows.ps1
-C:\Users\<name>\Biodynamic_Calendar\run_bd_calendar_gui.cmd
+C:\Users\<name>\Ponoma\run_bd_calendar_gui.cmd
 ```
 
 The installer uses Windows' native folder browser and creates
-`Biodynamic_Calendar` beneath the selected location, defaulting to
-`%USERPROFILE%\Biodynamic_Calendar`. A successful selection is retained for the
-next install under `%LOCALAPPDATA%\BiodynamicCalendar`; pass `-InstallDir` or
+`Ponoma` beneath the selected location, defaulting to
+`%USERPROFILE%\Ponoma`. Confirming the parent of the last existing installation updates that
+installation. The installer stores the location under `%LOCALAPPDATA%\BiodynamicCalendar`; pass `-InstallDir` or
 set `BD_CALENDAR_INSTALL_DIR` to bypass the dialog with an exact application
 path. The pywebview window defaults to 1600 × 1000
-and uses the Biodynamic Calendar icon in the window and taskbar. Run only the
-LAN server with `run_bd_calendar_server.cmd`. The installer creates shortcuts
+and uses the Ponoma icon in the window and taskbar. Run only the
+LAN server with `run_bd_calendar_server.cmd`. The installer creates Ponoma shortcuts
 on the current user's Desktop and in the Start menu with the calendar icon.
 They launch the selected runtime with PowerShell hidden. Reinstalling updates
 them, and uninstalling removes only shortcuts still pointing to that runtime.
@@ -252,9 +253,9 @@ Weekly ZIP archives replace the individual daily files after successful creation
 Choose **Synced folder** to copy weekly ZIPs to an existing local folder, including
 a folder managed by a cloud sync client. The account running the calendar needs
 write access. Keep the sync client running under the appropriate account if you
-want the copies uploaded automatically. BD Cal retries when the folder is
+want the copies uploaded automatically. Ponoma retries when the folder is
 unavailable and keeps the verified local archive. If a different file already
-has the weekly filename in the folder, BD Cal leaves it in place and reports
+has the weekly filename in the folder, Ponoma leaves it in place and reports
 the conflict in **Data**.
 
 SFTP copying uses the OpenSSH client on the calendar computer. macOS includes
@@ -274,13 +275,13 @@ noninteractive key authentication, so the same setup works for unattended backup
 Uninstall local install artifacts with:
 
 ```bash
-~/Biodynamic_Calendar/scripts/uninstall_macos.sh
+~/Ponoma/scripts/uninstall_macos.sh
 ```
 
 or:
 
 ```powershell
-C:\Users\<name>\Biodynamic_Calendar\scripts\uninstall_windows.ps1
+C:\Users\<name>\Ponoma\scripts\uninstall_windows.ps1
 ```
 
 All uninstall scripts preserve `~/.biodynamic_calendar/` by default; pass `--purge-data`

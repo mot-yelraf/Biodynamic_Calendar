@@ -4,10 +4,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ t("Biodynamic Calendar") }}{% if app_version %} {{ app_version }}{% endif %}</title>
+  <title>Ponoma{% if app_version %} {{ app_version }}{% endif %}</title>
   <link rel="icon" href="/static/bd-calendar-icon-512.png" type="image/png" sizes="512x512">
   <link rel="icon" href="/bd-calendar-favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v={{ app_version }}">
+  <meta name="apple-mobile-web-app-title" content="Ponoma">
   <link rel="manifest" href="/static/manifest.json">
   <link rel="stylesheet" href="/static/app.css?v={{ app_version }}">
 </head>
@@ -15,7 +16,7 @@
   <main class="page">
     <header class="standalone-app-header">
       <div class="header-title-group">
-        <h1><button type="button" class="dashboard-refresh-title" data-refresh-dashboard title="{{ t("Refresh dashboard") }}">{{ t("Biodynamic Calendar") }}</button></h1>
+        <h1><span title="{{ t("Pomona was the Roman goddess of fruit trees, orchards, and gardens.") }}">Ponoma</span></h1>
         <div class="header-meta">
           <span id="headerDate">{{ t("Today") }}</span>
         </div>
@@ -162,6 +163,7 @@
           <div class="nav">
             <button id="prevBtn" type="button" aria-label="{{ t('Previous month') }}">&larr;</button>
             <div>
+              <div class="calendar-subtitle" lang="en">A Maria Thun Biodynamic Calendar</div>
               <div id="monthLabel" class="month">--</div>
               <div id="summaryLine" class="summary-line">{{ t("Set location to load calendar.") }}</div>
             </div>
@@ -334,7 +336,7 @@
   <dialog class="settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
     <div class="settings-shell">
       <header class="settings-modal-header">
-        <div><div class="settings-eyebrow"><span>{{ t("Biodynamic Calendar") }}</span>{% if app_version %}<span class="settings-version">{{ app_version }}</span>{% endif %}</div><h2 id="settingsTitle">{{ t("Settings") }}</h2></div>
+        <div><div class="settings-eyebrow"><span>Ponoma</span>{% if app_version %}<span class="settings-version">{{ app_version }}</span>{% endif %}</div><h2 id="settingsTitle">{{ t("Settings") }}</h2></div>
         <button class="settings-close" type="button" data-close-settings aria-label="{{ t("Close Settings") }}">&times;</button>
       </header>
       <div class="settings-layout">
@@ -553,7 +555,7 @@
       <header class="custom-theme-dialog-header"><h2 id="customThemeTitle">{{ t("Create Custom Theme") }}</h2></header>
       <div class="custom-theme-dialog-body">
         <div class="custom-theme-heading-fields">
-          <div class="custom-theme-field"><span>{{ t("Theme Section") }}</span><strong>{{ t("Biodynamic Calendar") }}</strong></div>
+          <div class="custom-theme-field"><span>{{ t("Theme Section") }}</span><strong>Ponoma</strong></div>
           <label class="custom-theme-field" for="customThemeName"><span>{{ t("Theme Name") }}</span><input id="customThemeName" type="text" maxlength="60" placeholder="{{ t("My Farm") }}"></label>
         </div>
         <p class="custom-theme-help">{{ t("Add one to five named images. WebP, JPEG, or PNG; 16:9 recommended at 1920 × 1080; minimum 320 × 180; maximum 5 MB each. Images are center-cropped and converted to WebP. Custom themes are static; Automatic uses only the built-in seasonal themes.") }}</p>

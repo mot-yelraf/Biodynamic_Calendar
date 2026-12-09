@@ -88,13 +88,19 @@ def test_catalog_is_served_for_dashboard_and_print_report(catalog, tmp_path):
     store.save(BiodynamicConfig(latitude=39.74, longitude=-104.99, timezone_name="America/Denver"))
     client = TestClient(app_module.create_app(store=store))
     expected = DisplayLocale(catalog)
-    for path, message in (("/", "Biodynamic Calendar"), ("/report", "Biodynamic Calendar Report")):
+    for path, message in (("/", "Refresh dashboard"), ("/report", "Biodynamic Calendar Report")):
         heading = expected.translate(message)
         assert heading != message
         response = client.get(path, headers={"Accept-Language": catalog})
         assert response.headers["Content-Language"] == catalog
         assert f'<html lang="{catalog}" dir="{expected.direction}">' in response.text
         assert heading in response.text
+        if path == "/":
+            assert "<title>Ponoma" in response.text
+            assert ">Ponoma</span></h1>" in response.text
+            myth_hint = "Pomona was the Roman goddess of fruit trees, orchards, and gardens."
+            assert expected.translate(myth_hint) != myth_hint
+            assert expected.translate(myth_hint) in response.text
 
 
 def test_voice_engines_map_new_languages_and_regional_preferences(monkeypatch):

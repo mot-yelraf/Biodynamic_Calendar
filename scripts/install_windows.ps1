@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $SourceDir = Split-Path -Parent $PSScriptRoot
-$DefaultInstallDir = Join-Path $env:USERPROFILE "Biodynamic_Calendar"
+$DefaultInstallDir = Join-Path $env:USERPROFILE "Ponoma"
 $InstallStateRoot = if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
     Join-Path $env:USERPROFILE "AppData\Local"
 } else {
@@ -17,7 +17,8 @@ $InstallStateFile = Join-Path $InstallStateDir "install-location.txt"
 $RememberedInstallDir = $DefaultInstallDir
 if (Test-Path -LiteralPath $InstallStateFile -PathType Leaf) {
     $StoredInstallDir = (Get-Content -LiteralPath $InstallStateFile -Raw).Trim()
-    if (-not [string]::IsNullOrWhiteSpace($StoredInstallDir)) {
+    if (-not [string]::IsNullOrWhiteSpace($StoredInstallDir) -and
+        (Test-Path -LiteralPath $StoredInstallDir -PathType Container)) {
         $RememberedInstallDir = $StoredInstallDir
     }
 }
@@ -36,13 +37,19 @@ if (-not $ExplicitInstallDir) {
         $InitialParent = $env:USERPROFILE
     }
     $LocationDialog = New-Object System.Windows.Forms.FolderBrowserDialog
-    $LocationDialog.Description = "Choose where Biodynamic Calendar should be installed. A Biodynamic_Calendar folder will be created here."
+    $LocationDialog.Description = "Choose where Ponoma should be installed. Confirm the parent of your last installation to update it, or choose a parent folder to create Ponoma there."
     $LocationDialog.SelectedPath = $InitialParent
     $LocationDialog.ShowNewFolderButton = $true
     if ($LocationDialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
         throw "Installation was cancelled."
     }
-    $InstallDir = Join-Path $LocationDialog.SelectedPath "Biodynamic_Calendar"
+    if ((Test-Path -LiteralPath $RememberedInstallDir -PathType Container) -and
+        [IO.Path]::GetFullPath($LocationDialog.SelectedPath).TrimEnd('\') -eq
+        [IO.Path]::GetFullPath($InitialParent).TrimEnd('\')) {
+        $InstallDir = $RememberedInstallDir
+    } else {
+        $InstallDir = Join-Path $LocationDialog.SelectedPath "Ponoma"
+    }
     $LocationDialog.Dispose()
 }
 
@@ -340,7 +347,7 @@ try {
     Write-Host @"
 Ready.
 
-Open Biodynamic Calendar from the Desktop or Start menu, or run:
+Open Ponoma from the Desktop or Start menu, or run:
   $AppDir\run_bd_calendar_gui.cmd
 
 Start only the LAN server:

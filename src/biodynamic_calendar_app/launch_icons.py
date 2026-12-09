@@ -9,14 +9,22 @@ import shlex
 import shutil
 import sys
 
-from .desktop import MACOS_APP_NAME, MACOS_BUNDLE_ID, MACOS_ICON_PATH, LINUX_APP_ID, _desktop_exec_arg, write_linux_app_launcher
+from .desktop import (
+    APP_NAME,
+    LEGACY_APP_NAME,
+    LINUX_APP_ID,
+    MACOS_BUNDLE_ID,
+    MACOS_ICON_PATH,
+    _desktop_exec_arg,
+    write_linux_app_launcher,
+)
 
 MACOS_LAUNCHER_ID = f"{MACOS_BUNDLE_ID}.launcher"
 INSTALL_DIRECTORY_KEY = "BiodynamicCalendarInstallDirectory"
 
 
-def _launcher_path() -> Path:
-    return Path.home() / "Applications" / f"{MACOS_APP_NAME}.app"
+def _launcher_path(name: str) -> Path:
+    return Path.home() / "Applications" / f"{name}.app"
 
 
 def write_macos_app_launcher(runtime_dir: Path) -> Path:
@@ -25,7 +33,7 @@ def write_macos_app_launcher(runtime_dir: Path) -> Path:
     launcher = runtime_dir / "run_bd_calendar_gui.sh"
     if not launcher.is_file():
         raise FileNotFoundError(f"Installed GUI launcher is missing: {launcher}")
-    bundle = _launcher_path()
+    bundle = _launcher_path(APP_NAME)
     info = bundle / "Contents" / "Info.plist"
     if bundle.exists():
         if not info.is_file() or plistlib.loads(info.read_bytes()).get(
@@ -38,9 +46,9 @@ def write_macos_app_launcher(runtime_dir: Path) -> Path:
     resources.mkdir(parents=True, exist_ok=True)
     bundle_version = version("biodynamic-calendar").removeprefix("v0.").removeprefix("0.")
     info.write_bytes(plistlib.dumps({
-        "CFBundleDisplayName": MACOS_APP_NAME,
-        "CFBundleName": MACOS_APP_NAME,
-        "CFBundleExecutable": MACOS_APP_NAME,
+        "CFBundleDisplayName": APP_NAME,
+        "CFBundleName": APP_NAME,
+        "CFBundleExecutable": APP_NAME,
         "CFBundleIdentifier": MACOS_LAUNCHER_ID,
         "CFBundleIconFile": MACOS_ICON_PATH.stem,
         "CFBundleInfoDictionaryVersion": "6.0",
@@ -51,7 +59,7 @@ def write_macos_app_launcher(runtime_dir: Path) -> Path:
         INSTALL_DIRECTORY_KEY: str(runtime_dir),
     }))
     shutil.copyfile(MACOS_ICON_PATH, resources / MACOS_ICON_PATH.name)
-    executable = executable_dir / MACOS_APP_NAME
+    executable = executable_dir / APP_NAME
     executable.write_text(
         "#!/bin/bash\n"
         f"runtime_dir={shlex.quote(str(runtime_dir))}\n"
@@ -62,25 +70,38 @@ def write_macos_app_launcher(runtime_dir: Path) -> Path:
         'fi\n'
         '/usr/bin/osascript - "$log_file" <<\'APPLESCRIPT\'\n'
         'on run argv\n'
-        '  display alert "Biodynamic Calendar could not start" message '
+        '  display alert "Ponoma could not start" message '
         '("Run the installer again to repair the application. Details: " & item 1 of argv) as critical\n'
         'end run\n'
         'APPLESCRIPT\n'
         'exit 1\n', encoding="utf-8",
     )
     executable.chmod(0o755)
+    _remove_owned_macos_launcher(_launcher_path(LEGACY_APP_NAME), runtime_dir)
     return bundle
 
 
-def remove_macos_app_launcher(runtime_dir: Path) -> None:
-    """Remove only the launcher belonging to this installation."""
-    bundle = _launcher_path()
+def _remove_owned_macos_launcher(bundle: Path, runtime_dir: Path) -> None:
     info = bundle / "Contents" / "Info.plist"
-    if info.is_file():
+    if not info.is_file():
+        return
+    try:
         document = plistlib.loads(info.read_bytes())
-        if (document.get("CFBundleIdentifier") == MACOS_LAUNCHER_ID
-                and document.get(INSTALL_DIRECTORY_KEY) == str(runtime_dir.resolve())):
-            shutil.rmtree(bundle)
+    except (ValueError, plistlib.InvalidFileException):
+        return
+    if (
+        isinstance(document, dict)
+        and document.get("CFBundleIdentifier") == MACOS_LAUNCHER_ID
+        and document.get(INSTALL_DIRECTORY_KEY) == str(runtime_dir)
+    ):
+        shutil.rmtree(bundle)
+
+
+def remove_macos_app_launcher(runtime_dir: Path) -> None:
+    """Remove launchers belonging to this installation."""
+    runtime_dir = runtime_dir.resolve()
+    for name in (APP_NAME, LEGACY_APP_NAME):
+        _remove_owned_macos_launcher(_launcher_path(name), runtime_dir)
 
 
 def remove_linux_app_launcher(runtime_dir: Path) -> None:
@@ -115,7 +136,7 @@ def main() -> int:
                 return 1
             print(f"Click-to-launch icon: {path}")
     except (OSError, ValueError, plistlib.InvalidFileException) as exc:
-        print(f"Biodynamic Calendar launch icon could not be updated: {exc}", file=sys.stderr)
+        print(f"Ponoma launch icon could not be updated: {exc}", file=sys.stderr)
         return 1
     return 0
 

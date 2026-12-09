@@ -19,7 +19,7 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <base href="${baseHref}">
-  <title>Biodynamic Calendar User Guide</title>
+  <title>Ponoma User Guide</title>
   <style>
     @page { size: Letter; margin: 0.65in 0.62in 0.7in; }
     * { box-sizing: border-box; }
@@ -53,7 +53,7 @@ try {
     printBackground: true,
     displayHeaderFooter: true,
     headerTemplate: "<span></span>",
-    footerTemplate: '<div style="font-size:8px;color:#68726f;text-align:center;width:100%">Biodynamic Calendar User Guide &nbsp;·&nbsp; <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+    footerTemplate: '<div style="font-size:8px;color:#68726f;text-align:center;width:100%">Ponoma User Guide &nbsp;·&nbsp; <span class="pageNumber"></span> / <span class="totalPages"></span></div>',
     margin: { top: "0.65in", right: "0.62in", bottom: "0.7in", left: "0.62in" },
   });
   await rename(temporaryPdf, outputPath);

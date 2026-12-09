@@ -57,17 +57,17 @@ def test_installers_target_user_runtime_and_include_desktop_launcher():
     pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
 
     for script in (macos_script, linux_script):
-        assert '${HOME}/Biodynamic_Calendar' in script
+        assert '${HOME}/Ponoma' in script
         assert 'INSTALL_STATE_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/biodynamic-calendar"' in script
         assert 'INSTALL_STATE_FILE=' in script
         assert 'install_state_temp="${INSTALL_STATE_FILE}.tmp.$$"' in script
         assert 'run_bd_calendar_gui.sh' in script
         assert "import webview" in script
 
-    assert 'Join-Path $env:USERPROFILE "Biodynamic_Calendar"' in windows_script
+    assert 'Join-Path $env:USERPROFILE "Ponoma"' in windows_script
     assert 'System.Windows.Forms.FolderBrowserDialog' in windows_script
     assert '$InstallStateFile = Join-Path $InstallStateDir "install-location.txt"' in windows_script
-    assert '$InstallDir = Join-Path $LocationDialog.SelectedPath "Biodynamic_Calendar"' in windows_script
+    assert '$InstallDir = Join-Path $LocationDialog.SelectedPath "Ponoma"' in windows_script
     assert "run_bd_calendar_gui.cmd" in windows_script
     assert "import webview" in windows_script
     assert '"pywebview==5.4"' in pyproject
@@ -77,9 +77,11 @@ def test_installers_target_user_runtime_and_include_desktop_launcher():
 @pytest.mark.parametrize(
     ("remembered_name", "selected_name", "initial_name", "app_name"),
     [
+        (None, ".", ".", "Ponoma"),
         ("Installed Calendar", "Installed Calendar", "Installed Calendar", "Installed Calendar"),
-        ("Missing Calendar", "Biodynamic_Calendar", "Biodynamic_Calendar", "Biodynamic_Calendar"),
-        ("Installed Calendar", "New Parent", "Installed Calendar", "New Parent/Biodynamic_Calendar"),
+        ("Missing Calendar", "Ponoma", "Ponoma", "Ponoma"),
+        ("Missing Calendar", "Biodynamic_Calendar", "Ponoma", "Biodynamic_Calendar"),
+        ("Installed Calendar", "New Parent", "Installed Calendar", "New Parent/Ponoma"),
         ("Installed Calendar", None, "Installed Calendar", None),
     ],
 )
@@ -89,14 +91,16 @@ def test_macos_installer_prefills_native_folder_selection(tmp_path, remembered_n
     selection, separator, _ = script.partition('\nVENV_DIR=')
     assert separator
     selection = selection.replace(
-        'DEFAULT_APP_DIR="${HOME}/Biodynamic_Calendar"', 'DEFAULT_APP_DIR="$BD_TEST_DEFAULT_APP_DIR"',
+        'DEFAULT_APP_DIR="${HOME}/Ponoma"', 'DEFAULT_APP_DIR="$BD_TEST_DEFAULT_APP_DIR"',
     )
     fixture_script = tmp_path / "select-install-folder.sh"
     fixture_script.write_text(selection + '\nprintf "%s\\n" "$APP_DIR"\n', encoding="utf-8")
     config_dir = tmp_path / "config"
     state_file = config_dir / "biodynamic-calendar" / "install-location"
     state_file.parent.mkdir(parents=True)
-    state_file.write_text(f"{tmp_path / remembered_name}\n", encoding="utf-8")
+    if remembered_name:
+        state_file.write_text(f"{tmp_path / remembered_name}\n", encoding="utf-8")
+        (tmp_path / "Ponoma").mkdir()
     for folder in ("Installed Calendar", "Biodynamic_Calendar", "New Parent"):
         (tmp_path / folder).mkdir()
     picker = tmp_path / "osascript"
@@ -116,7 +120,7 @@ def test_macos_installer_prefills_native_folder_selection(tmp_path, remembered_n
             "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
             "XDG_CONFIG_HOME": str(config_dir),
             "BD_CALENDAR_INSTALL_DIR": "",
-            "BD_TEST_DEFAULT_APP_DIR": str(tmp_path / "Biodynamic_Calendar"),
+            "BD_TEST_DEFAULT_APP_DIR": str(tmp_path / "Ponoma"),
             "BD_TEST_PICKER_LOG": str(tmp_path / "picker-location"),
             "BD_TEST_SELECTED_DIR": str(tmp_path / selected_name) if selected_name else "",
         },
@@ -139,6 +143,55 @@ def test_linux_installer_prefers_native_folder_selection():
     assert "from tkinter import filedialog" in script
 
 
+@pytest.mark.parametrize(
+    ("remembered", "selected_parent", "explicit", "expected"),
+    [
+        (None, None, None, "Ponoma"),
+        (None, ".", None, "Ponoma"),
+        ("missing/Biodynamic_Calendar", None, None, "Ponoma"),
+        ("Biodynamic_Calendar", ".", None, "Biodynamic_Calendar"),
+        ("Biodynamic_Calendar", "other", None, "other/Ponoma"),
+        ("Biodynamic_Calendar", None, "custom", "custom"),
+    ],
+)
+def test_linux_installer_resolves_runtime_folder(tmp_path, remembered, selected_parent, explicit, expected):
+    selection, separator, _ = Path("scripts/install_linux.sh").read_text().partition("\nSERVICE_NAME=")
+    assert separator
+    selection = selection.replace(
+        'DEFAULT_APP_DIR="${HOME}/Ponoma"', 'DEFAULT_APP_DIR="$BD_TEST_DEFAULT_APP_DIR"',
+    )
+    config_dir = tmp_path / "config"
+    state_file = config_dir / "biodynamic-calendar" / "install-location"
+    state_file.parent.mkdir(parents=True)
+    if remembered:
+        state_file.write_text(f"{tmp_path / remembered}\n")
+    (tmp_path / "Biodynamic_Calendar").mkdir()
+    (tmp_path / "other").mkdir()
+    picker = tmp_path / "zenity"
+    picker.write_text('#!/bin/sh\nprintf "%s\\n" "$BD_TEST_SELECTED_PARENT"\n')
+    picker.chmod(0o755)
+    fixture_script = tmp_path / "select-install-folder.sh"
+    fixture_script.write_text(selection + '\nprintf "%s\\n" "$APP_DIR"\n')
+    result = subprocess.run(
+        ["bash", str(fixture_script)],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "DISPLAY": ":test" if selected_parent else "",
+            "WAYLAND_DISPLAY": "",
+            "XDG_CONFIG_HOME": str(config_dir),
+            "BD_CALENDAR_INSTALL_DIR": str(tmp_path / explicit) if explicit else "",
+            "BD_TEST_DEFAULT_APP_DIR": str(tmp_path / "Ponoma"),
+            "BD_TEST_SELECTED_PARENT": str(tmp_path / selected_parent) if selected_parent else "",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == str(tmp_path / expected)
+
+
 def test_linux_desktop_install_uses_system_gtk_and_webkit():
     script = Path("scripts/install_linux.sh").read_text(encoding="utf-8")
 
@@ -152,11 +205,11 @@ def test_checkout_gui_launchers_can_use_installed_runtime():
     powershell_launcher = Path("run_bd_calendar_gui.ps1").read_text(encoding="utf-8")
     cmd_launcher = Path("run_bd_calendar_gui.cmd").read_text(encoding="utf-8")
 
-    assert '${BD_CALENDAR_INSTALL_DIR:-${HOME}/Biodynamic_Calendar}' in shell_launcher
+    assert '${BD_CALENDAR_INSTALL_DIR:-${HOME}/Ponoma}' in shell_launcher
     assert "Using installed Biodynamic Calendar runtime" in shell_launcher
-    assert 'Join-Path $env:USERPROFILE "Biodynamic_Calendar"' in powershell_launcher
+    assert 'Join-Path $env:USERPROFILE "Ponoma"' in powershell_launcher
     assert "Using installed Biodynamic Calendar runtime" in powershell_launcher
-    assert "%USERPROFILE%\\Biodynamic_Calendar\\" in cmd_launcher
+    assert "%USERPROFILE%\\Ponoma\\" in cmd_launcher
     assert "Using installed Biodynamic Calendar runtime" in cmd_launcher
 
 
