@@ -33,11 +33,13 @@ def test_launcher_executes_selected_runtime_and_preserves_arguments(tmp_path, la
     runtime = make_runtime(tmp_path / "runtime with 'quotes' and $spaces")
     bundle = launch_icons.write_macos_app_launcher(runtime)
     document = plistlib.loads((bundle / "Contents/Info.plist").read_bytes())
+    assert bundle.name == "Ponoma.app"
+    assert document["CFBundleDisplayName"] == document["CFBundleName"] == "Ponoma"
     assert document["CFBundleIdentifier"] == launch_icons.MACOS_LAUNCHER_ID
     assert document["CFBundleVersion"] == "26.279.1"
     assert document[launch_icons.INSTALL_DIRECTORY_KEY] == str(runtime)
     assert (bundle / "Contents/Resources" / launch_icons.MACOS_ICON_PATH.name).read_bytes() == launch_icons.MACOS_ICON_PATH.read_bytes()
-    result = subprocess.run([str(bundle / "Contents/MacOS/Biodynamic Calendar"), "argument with spaces"], capture_output=True, text=True)
+    result = subprocess.run([str(bundle / "Contents/MacOS/Ponoma"), "argument with spaces"], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     log = launcher_home / ".biodynamic_calendar/desktop-launch.log"
     assert "arg:argument with spaces" in log.read_text()
@@ -52,7 +54,7 @@ def test_launcher_executes_selected_runtime_and_preserves_arguments(tmp_path, la
 
 @pytest.mark.parametrize("plist", [None, {"CFBundleIdentifier": "other.app"}])
 def test_preserves_unrelated_app(tmp_path, launcher_home, plist):
-    bundle = launcher_home / "Applications/Biodynamic Calendar.app"
+    bundle = launcher_home / "Applications/Ponoma.app"
     contents = bundle / "Contents"
     contents.mkdir(parents=True)
     if plist is not None:
@@ -70,6 +72,20 @@ def test_missing_runtime_does_not_create_app(tmp_path, launcher_home):
     with pytest.raises(FileNotFoundError):
         launch_icons.write_macos_app_launcher(tmp_path / "missing")
     assert not (launcher_home / "Applications").exists()
+
+
+def test_macos_reinstall_replaces_only_its_legacy_launcher(tmp_path, launcher_home):
+    runtime = make_runtime(tmp_path / "runtime")
+    other = make_runtime(tmp_path / "other")
+    bundle = launch_icons.write_macos_app_launcher(runtime)
+    legacy = bundle.with_name("Biodynamic Calendar.app")
+    bundle.rename(legacy)
+
+    launch_icons.write_macos_app_launcher(other)
+    assert legacy.exists()
+    launch_icons.write_macos_app_launcher(runtime)
+    assert bundle.exists()
+    assert not legacy.exists()
 
 
 def test_installer_creates_launcher_and_uninstaller_removes_before_venv():
@@ -91,12 +107,15 @@ def test_linux_menu_icon_created_without_gui_and_removed_by_owner(tmp_path, monk
     assert launch_icons.main() == 0
     entry = root / "applications" / f"{desktop.LINUX_APP_ID}.desktop"
     text = entry.read_text()
+    assert "Name=Ponoma\n" in text
     assert f'Exec="{runtime}/run_bd_calendar_gui.sh"\n' in text
     assert f"Path={runtime}\n" in text
     assert "Terminal=false" in text
     icon = root / "icons/hicolor/512x512/apps" / f"{desktop.LINUX_APP_ID}.png"
     assert icon.read_bytes() == b"icon"
+    entry.write_text(text.replace("Name=Ponoma", "Name=Biodynamic Calendar"))
     assert launch_icons.main() == 0
+    assert entry.read_text() == text
     launch_icons.remove_linux_app_launcher(tmp_path / "other")
     assert entry.exists()
     launch_icons.remove_linux_app_launcher(runtime)
@@ -150,23 +169,29 @@ $Directories = @({literal(tmp_path / 'Desktop')}, {literal(tmp_path / 'Programs'
 Update-CalendarLaunchIcons -RuntimeDir $Runtime -ShortcutDirectories $Directories
 $Shell = New-Object -ComObject WScript.Shell
 foreach ($Directory in $Directories) {{
-    $Path = Join-Path $Directory "Biodynamic Calendar.lnk"
+    $Path = Join-Path $Directory "Ponoma.lnk"
     $Shortcut = $Shell.CreateShortcut($Path)
     if ($Shortcut.WorkingDirectory -ne $Runtime) {{ throw "Wrong runtime" }}
     if ($Shortcut.Arguments -notlike '*-File "*runtime with spaces*run_bd_calendar_gui.ps1"') {{ throw "Wrong arguments" }}
     if ($Shortcut.IconLocation -ne ((Join-Path $Runtime "static\\bd-calendar-icon.ico") + ",0")) {{ throw "Wrong icon" }}
 }}
+$LegacyPath = Join-Path $Directories[0] "Biodynamic Calendar.lnk"
+Copy-Item (Join-Path $Directories[0] "Ponoma.lnk") $LegacyPath
+$Legacy = $Shell.CreateShortcut($LegacyPath)
+$Legacy.Description = "Launch Biodynamic Calendar desktop app"
+$Legacy.Save()
 Update-CalendarLaunchIcons -RuntimeDir $Runtime -ShortcutDirectories $Directories
+if (Test-Path -LiteralPath $LegacyPath) {{ throw "Owned legacy shortcut remains" }}
 Update-CalendarLaunchIcons -RuntimeDir ($Runtime + "-other") -ShortcutDirectories $Directories -Remove
 foreach ($Directory in $Directories) {{
-    if (-not (Test-Path -LiteralPath (Join-Path $Directory "Biodynamic Calendar.lnk"))) {{ throw "Removed another installation" }}
+    if (-not (Test-Path -LiteralPath (Join-Path $Directory "Ponoma.lnk"))) {{ throw "Removed another installation" }}
 }}
-$OtherPath = Join-Path $Directories[1] "Biodynamic Calendar.lnk"
+$OtherPath = Join-Path $Directories[1] "Ponoma.lnk"
 $Other = $Shell.CreateShortcut($OtherPath)
 $Other.Description = "Unrelated shortcut"
 $Other.Save()
 Update-CalendarLaunchIcons -RuntimeDir $Runtime -ShortcutDirectories $Directories -Remove
-if (Test-Path -LiteralPath (Join-Path $Directories[0] "Biodynamic Calendar.lnk")) {{ throw "Owned shortcut remains" }}
+if (Test-Path -LiteralPath (Join-Path $Directories[0] "Ponoma.lnk")) {{ throw "Owned shortcut remains" }}
 if (-not (Test-Path -LiteralPath $OtherPath)) {{ throw "Removed unrelated shortcut" }}
 try {{
     Update-CalendarLaunchIcons -RuntimeDir $Runtime -ShortcutDirectories @($Directories[1])

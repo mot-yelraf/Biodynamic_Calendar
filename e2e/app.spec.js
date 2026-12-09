@@ -252,7 +252,9 @@ test('loads the local app shell and opens Settings without browser errors', asyn
   const manifestResponse = await page.request.get(manifestHref);
   expect(manifestResponse.ok()).toBeTruthy();
   const manifest = await manifestResponse.json();
-  expect(manifest.name).toBe('Biodynamic Calendar');
+  expect(manifest.name).toBe('Ponoma');
+  expect(manifest.short_name).toBe('Ponoma');
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'Ponoma');
   const iconSize = await page.evaluate(async (src) => {
     const icon = new Image();
     icon.src = src;
@@ -287,10 +289,16 @@ test('loads the local app shell and opens Settings without browser errors', asyn
     }
   }
   await page.locator('body').evaluate((body, className) => { body.className = className || ''; }, originalBodyClass);
-  await expect(page).toHaveTitle(/Biodynamic Calendar/);
-  await expect(page.getByRole('heading', { name: /Biodynamic Calendar/ })).toBeVisible();
+  await expect(page).toHaveTitle(/Ponoma/);
+  await expect(page.getByRole('heading', { name: /Ponoma/ })).toBeVisible();
   const header = page.locator('.standalone-app-header');
-  await expect(header.locator('h1')).toHaveText('Biodynamic Calendar');
+  await expect(header.locator('h1')).toHaveText('Ponoma');
+  await expect(header.locator('h1 span')).toHaveAttribute(
+    'title', 'Pomona was the Roman goddess of fruit trees, orchards, and gardens.',
+  );
+  await expect(header.getByRole('button', { name: 'Ponoma', exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-refresh-dashboard]')).toHaveCount(1);
+  await expect(dashboardIcon).toHaveAttribute('data-refresh-dashboard', '');
   await expect(header.locator('#headerLocation')).toHaveCount(0);
   const actions = header.locator('.header-action');
   expect(await actions.evaluateAll((controls) => controls.map((control) => control.getAttribute('aria-label'))))
@@ -382,7 +390,7 @@ test('loads the local app shell and opens Settings without browser errors', asyn
     await page.evaluate((theme) => {
       document.body.className = `theme-${theme}`;
     }, theme);
-    for (const selector of ['.dashboard-refresh-title', '#printBtn', '.settings-trigger', '.scenery-trigger']) {
+    for (const selector of ['#printBtn', '.settings-trigger', '.scenery-trigger']) {
       await expect(header.locator(selector)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     }
     const paletteColor = await page.locator('body').evaluate((body) => {
@@ -417,7 +425,7 @@ test('loads the local app shell and opens Settings without browser errors', asyn
   await page.getByRole('button', { name: 'Close Settings' }).click();
   await expect(page.getByRole('dialog', { name: 'Settings' })).not.toBeVisible();
 
-  for (const selector of ['.dashboard-refresh-title', '#printBtn', '.settings-trigger', '.scenery-trigger']) {
+  for (const selector of ['#printBtn', '.settings-trigger', '.scenery-trigger']) {
     const control = header.locator(selector);
     await control.hover();
     await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -466,9 +474,20 @@ test('renders a successful month and exercises navigation, notes, plantings, and
 
   await page.goto('/');
   await expect(page.locator('#calendar .bio-day')).toHaveCount(42);
-  await expect(page.locator('#monthLabel')).toHaveText('September 2026');
+  const month = page.locator('#monthLabel');
+  const subtitle = page.getByText('A Maria Thun Biodynamic Calendar', { exact: true });
+  await expect(month).toHaveText('September 2026');
+  await expect(subtitle).toBeVisible();
   for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
+    const monthBox = await month.boundingBox();
+    const subtitleBox = await subtitle.boundingBox();
+    expect(subtitleBox.y + subtitleBox.height).toBeLessThanOrEqual(monthBox.y);
+    expect(subtitleBox.x).toBeGreaterThanOrEqual(0);
+    expect(subtitleBox.x + subtitleBox.width).toBeLessThanOrEqual(width);
+    expect(await subtitle.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(Math.ceil(subtitleBox.width));
+    expect(await subtitle.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)))
+      .toBeLessThan(await month.evaluate((element) => parseFloat(getComputedStyle(element).fontSize)));
     const day = page.locator('#calendar .bio-day').first();
     await expect(day).toHaveCSS('min-height', width === 1280 ? '78px' : '81px');
     const cell = await day.boundingBox();
@@ -514,24 +533,18 @@ test('renders a successful month and exercises navigation, notes, plantings, and
   await page.getByRole('button', { name: 'Next month' }).click();
   await expect(page.locator('#monthLabel')).toHaveText('October 2026');
 
+  const refreshIcon = page.getByRole('button', { name: 'Refresh dashboard' });
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    for (const selector of ['.dashboard-refresh-title', '.hero-calendar-mark']) {
-      await Promise.all([
-        page.waitForEvent('load'),
-        page.locator(selector).click(),
-      ]);
-      await expect(page.locator('#monthLabel')).toHaveText('September 2026');
-      await expect(page.locator('#calendar .bio-day')).toHaveCount(42);
-      await page.getByRole('button', { name: 'Next month' }).click();
-      await expect(page.locator('#monthLabel')).toHaveText('October 2026');
-    }
-  }
-  for (const [selector, key] of [['.dashboard-refresh-title', 'Enter'], ['.hero-calendar-mark', 'Space']]) {
-    await page.locator(selector).focus();
-    await Promise.all([page.waitForEvent('load'), page.keyboard.press(key)]);
+    await Promise.all([page.waitForEvent('load'), refreshIcon.click()]);
     await expect(page.locator('#monthLabel')).toHaveText('September 2026');
+    await expect(page.locator('#calendar .bio-day')).toHaveCount(42);
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await expect(page.locator('#monthLabel')).toHaveText('October 2026');
   }
+  await refreshIcon.focus();
+  await Promise.all([page.waitForEvent('load'), page.keyboard.press('Space')]);
+  await expect(page.locator('#monthLabel')).toHaveText('September 2026');
 });
 
 test('localizes live calendar text and saves language in Language & Voice', async ({ browser, baseURL }) => {

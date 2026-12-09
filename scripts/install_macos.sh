@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEFAULT_APP_DIR="${HOME}/Biodynamic_Calendar"
+DEFAULT_APP_DIR="${HOME}/Ponoma"
 INSTALL_STATE_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/biodynamic-calendar"
 INSTALL_STATE_FILE="${INSTALL_STATE_DIR}/install-location"
 
@@ -19,7 +19,7 @@ choose_install_folder() {
   osascript - "$initial_dir" <<'APPLESCRIPT'
 on run argv
   set initialFolder to POSIX file (item 1 of argv) as alias
-  set chosenFolder to choose folder with prompt "Choose the existing installation folder to update it, or choose a parent folder to create Biodynamic_Calendar there." default location initialFolder
+  set chosenFolder to choose folder with prompt "Choose the existing installation folder to update it, or choose a parent folder to create Ponoma there." default location initialFolder
   return POSIX path of chosenFolder
 end run
 APPLESCRIPT
@@ -27,10 +27,12 @@ APPLESCRIPT
 
 resolve_selected_install_dir() {
   local selected_dir="${1%/}"
-  if [[ "$selected_dir" -ef "$remembered_app_dir" || "$(basename -- "$selected_dir")" == "Biodynamic_Calendar" ]]; then
+  local folder_name
+  folder_name="$(basename -- "$selected_dir")"
+  if [[ "$selected_dir" -ef "$remembered_app_dir" || "$folder_name" == "Ponoma" || "$folder_name" == "Biodynamic_Calendar" ]]; then
     printf '%s\n' "$selected_dir"
   else
-    printf '%s/Biodynamic_Calendar\n' "$selected_dir"
+    printf '%s/Ponoma\n' "$selected_dir"
   fi
 }
 
@@ -116,7 +118,7 @@ mv "$install_state_temp" "$INSTALL_STATE_FILE"
 cat <<EOF
 Ready.
 
-Open ~/Applications/Biodynamic Calendar.app in Finder, or run:
+Open ~/Applications/Ponoma.app in Finder, or run:
   $APP_DIR/run_bd_calendar_gui.sh
 
 Start only the LAN server:

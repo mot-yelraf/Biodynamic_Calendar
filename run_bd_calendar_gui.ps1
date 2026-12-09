@@ -6,7 +6,11 @@ $PythonExe = Join-Path $RuntimeDir ".venv\Scripts\python.exe"
 $InstalledRuntime = if ($env:BD_CALENDAR_INSTALL_DIR) {
     $env:BD_CALENDAR_INSTALL_DIR
 } else {
-    Join-Path $env:USERPROFILE "Biodynamic_Calendar"
+    Join-Path $env:USERPROFILE "Ponoma"
+}
+if (-not $env:BD_CALENDAR_INSTALL_DIR -and
+    -not (Test-Path -LiteralPath (Join-Path $InstalledRuntime ".venv\Scripts\python.exe") -PathType Leaf)) {
+    $InstalledRuntime = Join-Path $env:USERPROFILE "Biodynamic_Calendar"
 }
 $InstalledPython = Join-Path $InstalledRuntime ".venv\Scripts\python.exe"
 $LocalWebviewReady = $false

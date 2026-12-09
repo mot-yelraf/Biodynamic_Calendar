@@ -1,33 +1,33 @@
 <p align="center">
-  <img src="screenshots/user-guide/dashboard-overview.jpg" alt="Biodynamic Calendar dashboard with selected-day sunrise, sunset, and daylight duration" width="1200">
+  <img src="screenshots/user-guide/dashboard-overview.jpg" alt="Ponoma dashboard with selected-day sunrise, sunset, and daylight duration" width="1200">
 </p>
 
-# Biodynamic Calendar User Guide
+# Ponoma User Guide
 
-Biodynamic Calendar is a local-first planning dashboard that combines a Maria Thun-style biodynamic calendar, observer-local Sun and Moon information, planetary context, planting records, daily notes, and printable monthly reports.
+Ponoma is a local-first planning dashboard that combines a Maria Thun-style biodynamic calendar, observer-local Sun and Moon information, planetary context, planting records, daily notes, and printable monthly reports.
 
 This guide is for day-to-day users. You do not need to understand Python, FastAPI, Skyfield, or Astral to use the dashboard.
 
-The dashboard overview shows December 8, 2026, using the configured location (32.790, -108.275) and automatic seasonal appearance. The other desktop screenshots were captured on September 8, 2026, using the same location. The iPhone screenshots in **Mobile Operations** show version `v0.26.252.5` on September 9, 2026. Your dates, coordinates, astronomical events, season, plantings, and guidance will differ. Older desktop screenshots show coordinates and a version in the dashboard header; the current layout places coordinates in Settings and the version beside its Biodynamic Calendar title.
+The dashboard overview shows December 9, 2026, using the example location (32.790, -108.275) and automatic seasonal appearance. The refreshed Settings screenshots use the same location and version. Other screenshots from September 2026 show earlier layouts. Your dates, coordinates, astronomical events, season, plantings, and guidance will differ.
 
 > Biodynamic indications are planning aids, not guarantees. Plant health, weather, soil conditions, irrigation, disease pressure, and local growing advice should take priority.
 
-## Open Biodynamic Calendar
+## Open Ponoma
 
-Start Biodynamic Calendar with the launcher created by the installer. The desktop launcher opens the app in its own resizable window. You can also use a browser:
+Start Ponoma with the launcher created by the installer. The desktop launcher opens the app in its own resizable window. You can also use a browser:
 
-- On the Biodynamic Calendar computer: `http://127.0.0.1:8765`
+- On the computer running Ponoma: `http://127.0.0.1:8765`
 - From another device on the same trusted network: `http://<calendar-computer-LAN-IP>:8765`
 
 The usual installed launchers are:
 
-- macOS: `~/Applications/Biodynamic Calendar.app` (double-click in Finder or add to the Dock)
-- Linux: Biodynamic Calendar in the application menu
-- Windows: Biodynamic Calendar on the Desktop or in the Start menu
-- macOS or Linux: `~/Biodynamic_Calendar/run_bd_calendar_gui.sh`
-- Windows: `C:\Users\<name>\Biodynamic_Calendar\run_bd_calendar_gui.cmd`
+- macOS: `~/Applications/Ponoma.app` (double-click in Finder or add to the Dock)
+- Linux: Ponoma in the application menu
+- Windows: Ponoma on the Desktop or in the Start menu
+- macOS or Linux: `~/Ponoma/run_bd_calendar_gui.sh`
+- Windows: `C:\Users\<name>\Ponoma\run_bd_calendar_gui.cmd`
 
-The header shows **Biodynamic Calendar**, the local date and time, then a row with a settings gear, megaphone, scenery image, and printer, in that order. Open **Settings** to see the application version beside its Biodynamic Calendar title and the active coordinates under **Location**. The displayed time and all calendar boundaries use the configured timezone, which may differ from the timezone of the device viewing the page.
+The header shows **Ponoma**, the local date and time, then a row with a settings gear, megaphone, scenery image, and printer, in that order. Open **Settings** to see the application version beside the Ponoma name and the active coordinates under **Location**. The displayed time and all calendar boundaries use the configured timezone, which may differ from the timezone of the device viewing the page.
 
 ## Quickstart
 
@@ -89,7 +89,7 @@ Planetary information is contextual. It does not replace the Moon-sign, plant-pa
 
 ## Month Calendar
 
-The month heading contains previous and next arrows. The summary beneath it shows the Moon sign, element, plant part, and active time window at the moment represented by the current payload.
+The monthly calendar shows “A Maria Thun Biodynamic Calendar” above the month name, with previous and next arrows on either side. The summary beneath the month name shows the Moon sign, element, plant part, and active time window at the moment represented by the current payload.
 
 Each day cell uses color and an icon to show its dominant plant-part emphasis:
 
@@ -204,9 +204,11 @@ At startup, the server uses IP geolocation when there is no manually saved locat
 
 ### Language & Voice
 
+![Language and Voice settings with language, voice, and announcement controls](screenshots/user-guide/settings-language-voice.jpg)
+
 In **Settings → Language & Voice**, choose **System** or **English (US)**, then select **Save Language & Voice**. System is the default and follows the viewing browser or desktop webview. English (US) uses US English and US date, time, and number formats. The saved mode applies to the installation. In System mode, two viewers can see different languages at the same time.
 
-Biodynamic Calendar includes US English, Modern Standard Arabic, Brazilian Portuguese, Canadian French, Dutch, German, Hindi, Italian, Japanese, Latin American Spanish, Polish, Simplified Chinese, and Ukrainian. Arabic uses a right-to-left interface. For example, a French preference from France uses the French catalog with France’s regional formats. Unsupported language preferences, including Traditional Chinese, use English text. The browser can still apply the requested regional formats.
+Ponoma includes US English, Modern Standard Arabic, Brazilian Portuguese, Canadian French, Dutch, German, Hindi, Italian, Japanese, Latin American Spanish, Polish, Simplified Chinese, and Ukrainian. Arabic uses a right-to-left interface. For example, a French preference from France uses the French catalog with France’s regional formats. Unsupported language preferences, including Traditional Chinese, use English text. The browser can still apply the requested regional formats.
 
 The dashboard and monthly report use the selected formatting conventions. The configured calendar timezone determines the time of local events. Dates follow the Gregorian calendar, and planting names and notes display as entered.
 
@@ -221,11 +223,13 @@ Choose **Female** or **Male** and select **Test Voice** to hear a sample on the 
 
 Select the dashboard’s **megaphone** to play every enabled announcement immediately in saved order. The megaphone becomes available when at least one enabled announcement is saved. Scheduled announcements use the calendar location’s time zone and the computer running the calendar’s audio output. The calendar server needs to be running at the scheduled time. Its browser window can be closed.
 
-Sunrise and sunset schedules follow the event at the configured location on each enabled day. If the event does not occur on that day, the announcement is skipped.
+Each enabled rule plays automatically at most once per local calendar date. Restarting the server or changing the rule’s schedule later that day does not repeat it. Sunrise and sunset schedules follow the event at the configured location. If the event does not occur on that day, the announcement is skipped.
 
 **Announce Selected Date** is a permanent option in the Announcements list. Enable it and select **Save Announcements**. With a voice selected, choosing a different date in the monthly calendar or **Twelve-Month Overview** automatically reads that day’s biodynamic guidance through the calendar host, including **Plant guidance** when you have saved plantings. The spoken guidance leaves out the Summary’s **Astral details**.
 
 ### Data
+
+![Data settings with archive options and backup controls](screenshots/user-guide/settings-data.jpg)
 
 Open **Settings → Data** and select **Back Up Now** to save a snapshot of today’s Summary and all saved plantings and notes. Each date has one JSON backup, which reflects the most recent saved state for that day. Select a filename to download it.
 
@@ -233,7 +237,7 @@ Turn on **Auto-Archive** and select **Save Data Settings** to capture a daily ba
 
 Under **Weekly Archive Destination**, choose **Local only**, **Synced folder**, or **SFTP**. For a synced folder, use **Choose Folder** in the desktop app or enter an absolute folder path on the computer running the calendar. Choose a folder managed by your cloud storage app to let that app upload the copies. If you use SFTP, enter a destination such as `sftp://garden@backup.example/calendar`. Select **Save Data Settings** to apply the choice.
 
-All weekly ZIPs stay available locally. The **Data** pane shows which archives BD Cal has copied to the selected destination. For a synced folder, your cloud storage app shows whether the upload is complete.
+All weekly ZIPs stay available locally. The **Data** pane shows which archives Ponoma has copied to the selected destination. For a synced folder, your cloud storage app shows whether the upload is complete.
 
 ### Appearance
 
@@ -281,19 +285,19 @@ The report is a temporary browser handoff. If it says the report is no longer av
 
 Use your phone as another view of the same running calendar. Connect it to the same trusted network as the calendar computer, then open that computer's address in the phone's browser, for example `http://samhain.local:8765`. Replace `samhain.local` with your own computer's network name or LAN IP address. Leave the calendar computer and app running while you use the phone.
 
-These iPhone screenshots show how the dashboard and Settings can look in portrait orientation. The browser address bar and phone status bar belong to Safari; their placement and visibility can differ on your phone or in a Home Screen web app. Android browsers use the same responsive calendar interface.
+These images show the dashboard in iPhone Safari and the current Location pane at a phone-sized viewport. Browser controls and the phone status bar can vary by device. Android browsers use the same responsive calendar interface.
 
 <table class="mobile-screenshots">
   <thead><tr><th>Dashboard</th><th>Settings: Location</th></tr></thead>
   <tbody><tr>
     <td><img src="screenshots/BD_Cal_dashboard_mobile.png" alt="iPhone dashboard with the date, Report, Settings, and Scenery above the stacked Lunar Calendar panel" width="250"></td>
-    <td><img src="screenshots/BD_Cal_settings_mobile.png" alt="iPhone Location settings showing latitude, longitude, and timezone fields beneath the Location and Appearance tabs" width="250"></td>
+    <td><img src="screenshots/BD_Cal_settings_mobile.png" alt="Mobile Location settings showing timezone, latitude, and longitude fields below the Settings tabs" width="250"></td>
   </tr></tbody>
 </table>
 
 ### Read and Navigate the Dashboard
 
-The title and date stay above the dashboard icons. Tap an icon to open its control. The version number is inside Settings, beside **Biodynamic Calendar**.
+The title and date stay above the dashboard icons. Tap an icon to open its control. The version number is inside Settings, beside **Ponoma**.
 
 - **Scroll vertically** to move through the stacked astronomy panels, month calendar, and selected-day details. A phone shows less at once, so controls and information may be farther down the page.
 - In **Lunar Calendar**, tap **Local** or **Ref** to change the Moon drawing's orientation. The screenshot shows Moon Now above the previous and upcoming phase rows. Tap elsewhere in the lunar panel to open the 29-day Sun/Moon view; use that dialog's close button to return.
@@ -302,7 +306,7 @@ The title and date stay above the dashboard icons. Tap an icon to open its contr
 
 ### Set the Calendar's Location
 
-Tap **Settings**, then **Location**. As the right-hand screenshot shows, latitude, longitude, and timezone are stacked one above another. Swipe within the settings content to reach the controls below the visible fields.
+Tap **Settings**, then **Location**. As the right-hand screenshot shows, timezone, latitude, and longitude are stacked one above another. Swipe within the settings content to reach the controls below the visible fields on a smaller screen.
 
 Enter the location you want the calendar to describe, then tap **Save Location** and check the save feedback. **Detect Location** uses the calendar server's location detection, not the phone's GPS; verify its result before relying on the times. Opening the app on a phone does not automatically change the calendar's location or timezone.
 
@@ -310,7 +314,7 @@ Tap the **X** at the upper right to close Settings and return to the dashboard. 
 
 ### Choose an Appearance
 
-Tap **Settings**, then **Appearance**, the tab beside Location in the screenshot. The seasonal valley choices appear in a vertical list. Swipe upward within that list to reach the remaining seasons and the action buttons.
+Tap **Settings**, then **Appearance**. The seasonal valley choices appear in a vertical list. Swipe upward within that list to reach the remaining seasons and the action buttons.
 
 Tap a seasonal card to preview it. **Automatic** follows the configured location's calendar season; a named season keeps that scene selected. Scroll to **Save Appearance** to keep the choice. Closing Settings without saving restores the saved appearance. Each settings section saves separately, so saving Location does not save an Appearance preview.
 
@@ -378,7 +382,7 @@ Return to the calendar and select **Report** again. The report is staged tempora
 
 ## Privacy and Network Safety
 
-Biodynamic Calendar is intended for a trusted private computer or LAN and does not provide its own login screen. Do not expose port 8765 directly to the public internet.
+Ponoma is intended for a trusted private computer or LAN and does not provide its own login screen. Do not expose port 8765 directly to the public internet.
 
 Most calendar, astronomy, note, planting, and report work is local. External access can occur when:
 

@@ -295,7 +295,7 @@ async def _play_announcements(store: CalendarStore, playback: AnnouncementPlayba
 
 
 async def run_announcements(store: CalendarStore, playback: AnnouncementPlayback) -> None:
-    """Queue each matching wall-clock occurrence and play in saved order."""
+    """Queue each due rule once per local date and play in saved order."""
     player = asyncio.create_task(_play_announcements(store, playback))
     try:
         while True:
@@ -306,8 +306,8 @@ async def run_announcements(store: CalendarStore, playback: AnnouncementPlayback
                     for rule in due_announcements(rules, local, config):
                         if playback.queue.full():
                             LOGGER.warning("Announcement queue full. Skipped %s", rule.name)
-                        elif store.claim_announcement(rule, local, config.timezone_name):
-                            playback.queue.put_nowait(PlaybackRequest((rule,), config, local.date()))
+                        elif await asyncio.to_thread(store.claim_announcement, rule, local):
+                            await playback.queue.put(PlaybackRequest((rule,), config, local.date()))
             except (OSError, RuntimeError, ValueError):
                 LOGGER.exception("Could not check calendar announcements")
             await asyncio.sleep(60 - datetime.now(timezone.utc).second)

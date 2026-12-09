@@ -15,7 +15,7 @@ requirements.
 
 ## Project Context
 
-- Biodynamic Calendar is a standalone project extracted from Sensorius.
+- Ponoma is a standalone project extracted from Sensorius.
 - It has two deliverables:
   - `biodynamic_calendar`: reusable Python library for biodynamic calendar and
     astral payloads.

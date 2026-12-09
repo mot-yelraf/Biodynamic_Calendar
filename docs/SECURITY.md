@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Biodynamic Calendar is currently pre-1.0. Security fixes are handled on the
+Ponoma is currently pre-1.0. Security fixes are handled on the
 current `trunk` branch unless a release branch is explicitly announced.
 
 ## Reporting a Vulnerability

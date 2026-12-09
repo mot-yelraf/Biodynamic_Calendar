@@ -217,7 +217,7 @@ def test_macos_identity_bundle_and_relaunch(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     calls = []
-    bundle_path = tmp_path / "Biodynamic Calendar.app"
+    bundle_path = tmp_path / "Ponoma.app"
     python_path = tmp_path / "venv" / "bin" / "python"
     launch_services_calls = []
     monkeypatch.setattr(desktop.sys, "platform", "darwin")
@@ -240,12 +240,12 @@ def test_macos_identity_bundle_and_relaunch(
     assert desktop.relaunch_with_macos_app_identity() is True
 
     contents_path = bundle_path / "Contents"
-    executable_path = contents_path / "MacOS" / desktop.MACOS_APP_NAME
+    executable_path = contents_path / "MacOS" / "Ponoma"
     with (contents_path / "Info.plist").open("rb") as file:
         assert plistlib.load(file) == {
-            "CFBundleDisplayName": desktop.MACOS_APP_NAME,
-            "CFBundleName": desktop.MACOS_APP_NAME,
-            "CFBundleExecutable": desktop.MACOS_APP_NAME,
+            "CFBundleDisplayName": "Ponoma",
+            "CFBundleName": "Ponoma",
+            "CFBundleExecutable": "Ponoma",
             "CFBundleIdentifier": desktop.MACOS_BUNDLE_ID,
             "CFBundleIconFile": desktop.MACOS_ICON_NAME,
             "CFBundlePackageType": "APPL",
@@ -297,7 +297,7 @@ def test_macos_icon_contains_standard_representations() -> None:
 def test_macos_relaunch_preserves_installed_module_search_path(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    bundle_path = tmp_path / "Biodynamic Calendar.app"
+    bundle_path = tmp_path / "Ponoma.app"
     installed_root = tmp_path / "venv" / "site-packages"
     calls = []
     monkeypatch.setattr(desktop.sys, "platform", "darwin")
@@ -358,7 +358,7 @@ def test_macos_identity_relaunch_detects_existing_app_bundle(
     monkeypatch.setattr(
         desktop.sys,
         "executable",
-        "/Applications/Biodynamic Calendar.app/Contents/MacOS/Biodynamic Calendar",
+        "/Applications/Ponoma.app/Contents/MacOS/Ponoma",
     )
 
     assert desktop._is_packaged_build() is True
@@ -382,7 +382,7 @@ def test_gui_starts_and_stops_only_server_it_owns(
     assert desktop.main() == 0
     assert process.terminated is True
     assert calls[0][0] == "create"
-    assert calls[0][1] == ("Biodynamic Calendar", "http://127.0.0.1:8765/")
+    assert calls[0][1] == ("Ponoma", "http://127.0.0.1:8765/")
     assert calls[0][2]["width"] == 1600
     assert calls[0][2]["height"] == 1000
     assert calls[0][2]["min_size"] == (1100, 700)
@@ -431,11 +431,11 @@ def test_linux_installs_matching_desktop_identity(
 
     assert identity_calls == [
         ("prgname", desktop.LINUX_APP_ID),
-        ("name", "Biodynamic Calendar"),
+        ("name", "Ponoma"),
     ]
     assert desktop_path == tmp_path / "applications" / f"{desktop.LINUX_APP_ID}.desktop"
     text = desktop_path.read_text(encoding="utf-8")
-    assert "Name=Biodynamic Calendar\n" in text
+    assert "Name=Ponoma\n" in text
     assert f"Icon={desktop.DESKTOP_ICON_PATH}\n" in text
     assert f"StartupWMClass={desktop.LINUX_APP_ID}\n" in text
 

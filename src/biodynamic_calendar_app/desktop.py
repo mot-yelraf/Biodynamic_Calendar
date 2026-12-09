@@ -1,4 +1,4 @@
-"""Launch Biodynamic Calendar in a native pywebview desktop window."""
+"""Launch Ponoma in a native pywebview desktop window."""
 
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ PYTHON_PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 DESKTOP_ICON_PATH = PROJECT_ROOT / "static" / "bd-calendar-icon-512.png"
 WINDOWS_ICON_PATH = PROJECT_ROOT / "static" / "bd-calendar-icon.ico"
 LINUX_APP_ID = "calendar.biodynamic.BiodynamicCalendar"
-MACOS_APP_NAME = "Biodynamic Calendar"
+APP_NAME = "Ponoma"
+LEGACY_APP_NAME = "Biodynamic Calendar"
 MACOS_BUNDLE_ID = "calendar.biodynamic.BiodynamicCalendar"
 MACOS_BUNDLE_VERSION = "3"
 MACOS_BUNDLE_SHORT_VERSION = "1.0"
@@ -210,8 +211,8 @@ def _macos_app_bundle_path() -> Path:
         Path.home()
         / "Library"
         / "Application Support"
-        / MACOS_APP_NAME
-        / f"{MACOS_APP_NAME}.app"
+        / APP_NAME
+        / f"{APP_NAME}.app"
     )
 
 
@@ -240,13 +241,13 @@ def relaunch_with_macos_app_identity() -> bool:
     contents_path = bundle_path / "Contents"
     executable_dir = contents_path / "MacOS"
     resources_dir = contents_path / "Resources"
-    executable_path = executable_dir / MACOS_APP_NAME
+    executable_path = executable_dir / APP_NAME
     bundle_icon_path = resources_dir / MACOS_ICON_NAME
     plist_path = contents_path / "Info.plist"
     plist = {
-        "CFBundleDisplayName": MACOS_APP_NAME,
-        "CFBundleName": MACOS_APP_NAME,
-        "CFBundleExecutable": MACOS_APP_NAME,
+        "CFBundleDisplayName": APP_NAME,
+        "CFBundleName": APP_NAME,
+        "CFBundleExecutable": APP_NAME,
         "CFBundleIdentifier": MACOS_BUNDLE_ID,
         "CFBundleIconFile": MACOS_ICON_NAME,
         "CFBundlePackageType": "APPL",
@@ -275,7 +276,7 @@ def relaunch_with_macos_app_identity() -> bool:
             not executable_path.is_symlink()
             or os.readlink(executable_path) != sys.executable
         ):
-            temporary_executable = executable_dir / f".{MACOS_APP_NAME}.tmp"
+            temporary_executable = executable_dir / f".{APP_NAME}.tmp"
             temporary_executable.unlink(missing_ok=True)
             temporary_executable.symlink_to(sys.executable)
             temporary_executable.replace(executable_path)
@@ -320,7 +321,7 @@ def configure_linux_app_identity() -> Path | None:
         from gi.repository import GLib
 
         GLib.set_prgname(LINUX_APP_ID)
-        GLib.set_application_name("Biodynamic Calendar")
+        GLib.set_application_name(APP_NAME)
     except Exception as exc:
         print(
             f"BD Calendar could not set its Linux application ID: {exc}",
@@ -346,8 +347,8 @@ def write_linux_app_launcher(runtime_dir: Path) -> Path | None:
         (
             "[Desktop Entry]",
             "Type=Application",
-            "Name=Biodynamic Calendar",
-            "Comment=Open the Biodynamic Calendar",
+            f"Name={APP_NAME}",
+            f"Comment=Open {APP_NAME}",
             f"Exec={_desktop_exec_arg(str(launcher_path))}",
             f"Path={runtime_dir}",
             f"Icon={icon_path}",
@@ -361,8 +362,10 @@ def write_linux_app_launcher(runtime_dir: Path) -> Path | None:
     try:
         if desktop_path.is_file():
             existing = desktop_path.read_text(encoding="utf-8").splitlines()
-            if ("Name=Biodynamic Calendar" not in existing
-                    or f"StartupWMClass={LINUX_APP_ID}" not in existing):
+            if (
+                {f"Name={APP_NAME}", f"Name={LEGACY_APP_NAME}"}.isdisjoint(existing)
+                or f"StartupWMClass={LINUX_APP_ID}" not in existing
+            ):
                 raise FileExistsError(f"Refusing to overwrite another application: {desktop_path}")
         applications_dir.mkdir(parents=True, exist_ok=True)
         icons_dir.mkdir(parents=True, exist_ok=True)
@@ -486,7 +489,7 @@ def main() -> int:
     try:
         geometry = _window_geometry()
         window = webview.create_window(
-            "Biodynamic Calendar",
+            APP_NAME,
             base_url,
             width=geometry["width"],
             height=geometry["height"],
