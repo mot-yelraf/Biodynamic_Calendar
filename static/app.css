@@ -118,7 +118,8 @@ body.theme-winter {
 }
 
 .header-actions {
-  margin-top: 5px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .location-settings {
@@ -151,20 +152,22 @@ body.theme-winter {
 }
 
 .header-action {
+  box-sizing: border-box;
   display: inline-grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 34px;
   padding: 0;
-  border: 0;
-  border-radius: 8px;
-  color: inherit;
+  border: 1px solid var(--theme-border, #c6bb8f);
+  border-radius: 999px;
+  background: var(--theme-button, #fff7d6);
+  color: var(--theme-ink, #27313a);
   text-decoration: none;
 }
 
 .header-action svg {
-  width: 23px;
-  height: 23px;
+  width: 21px;
+  height: 21px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.65;
@@ -174,11 +177,18 @@ body.theme-winter {
 
 .header-action:disabled {
   cursor: default;
-  opacity: 0.46;
+  color: var(--theme-muted, #6f6655);
+  opacity: 1;
 }
 
-.header-action:not(:disabled):is(:hover, :focus-visible) svg {
-  color: var(--theme-ink, #263435);
+.header-action:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--theme-panel-strong, #fffdf4);
+  box-shadow: 0 2px 6px rgba(11, 24, 21, 0.24);
+}
+
+.header-action:focus-visible {
+  outline: 2px solid var(--theme-ink, #27313a);
+  outline-offset: 2px;
 }
 
 .settings-dialog {
@@ -1238,7 +1248,7 @@ button:disabled:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 176px minmax(0, 1fr);
   align-items: center;
-  padding: 60px 13px 72px;
+  padding: 60px 13px 80px;
   background:
     radial-gradient(circle at 50% 26%, rgba(99, 143, 183, 0.22), transparent 25%),
     linear-gradient(105deg, #07152c, #0b2a38);
@@ -1249,8 +1259,10 @@ button:disabled:hover {
   position: absolute;
   top: 13px;
   left: 16px;
+  right: 16px;
   z-index: 3;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -1262,22 +1274,14 @@ button:disabled:hover {
   font-size: 1.18rem;
   font-weight: 600;
   line-height: 1;
+  overflow-wrap: anywhere;
 }
 
-.lunar-cycle-status {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  z-index: 2;
-  margin: 0;
-  transform: translateX(-50%);
-  color: #83d4cf;
-  font-size: 0.56rem;
+.lunar-cycle-date {
+  color: #fffdf4;
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
   text-align: center;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .lunar-cycle-panel::before {
@@ -1401,6 +1405,7 @@ button:disabled:hover {
 }
 
 .lunar-cycle-head .moon-view-toggle {
+  justify-self: end;
   padding: 1px;
   border-color: rgba(126, 196, 193, 0.72);
   background: rgba(19, 57, 74, 0.74);
@@ -1460,6 +1465,14 @@ button:disabled:hover {
   border-top: 1px solid rgba(126, 196, 193, 0.48);
 }
 
+.lunar-event-bounds {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  color: #d8e2e5;
+  font-weight: 700;
+}
+
 .lunar-event-row-sun .lunar-event-track {
   border-color: rgba(239, 189, 101, 0.68);
 }
@@ -1504,11 +1517,13 @@ button:disabled:hover {
 
 .lunar-event-marker.is-start {
   justify-items: start;
+  min-width: 0;
   transform: none;
 }
 
 .lunar-event-marker.is-end {
   justify-items: end;
+  min-width: 0;
   transform: translateX(-100%);
 }
 
@@ -2719,12 +2734,6 @@ body[class*="theme-"] .secondary-btn {
   background: var(--theme-button);
 }
 
-.standalone-app-header button,
-.standalone-app-header .header-action {
-  background: transparent;
-  box-shadow: none;
-}
-
 body[class*="theme-"] input,
 body[class*="theme-"] textarea,
 body[class*="theme-"] select {
@@ -2957,8 +2966,13 @@ body[class*="theme-"] .settings-pane-heading p {
     display: none;
   }
 
-  .lunar-cycle-status {
-    top: 46px;
+  .lunar-cycle-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+
+  .lunar-cycle-date {
+    grid-area: 2 / 1 / 3 / -1;
   }
 
   .lunar-cycle-footer {
@@ -3192,7 +3206,7 @@ html[dir="rtl"] :is(.header-actions, .lunar-cycle-panel, .lunar-event-timeline, 
   direction: ltr;
 }
 
-html[dir="rtl"] :is(.lunar-cycle-head, .lunar-cycle-side, .lunar-cycle-current,
+html[dir="rtl"] :is(.lunar-cycle-head h2, .lunar-cycle-head .moon-view-toggle, .lunar-cycle-date, .lunar-cycle-side, .lunar-cycle-current,
                      .lunar-event-row-title, .lunar-event-marker, .position-event-text) {
   direction: rtl;
 }

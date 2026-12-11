@@ -52,12 +52,12 @@
       <section class="panel astro-panel moon-panel sun-moon-panel lunar-cycle-panel" id="sunMoonPositionPanel" role="button" tabindex="0" aria-label="{{ t("Open 29 day Sun/Moon position and phase graphic") }}" title="{{ t("29 day Sun/Moon position and phase") }}">
         <div class="lunar-cycle-head">
           <h2>{{ t("Lunar Calendar") }}</h2>
+          <time class="lunar-cycle-date" id="lunarCalendarDate" data-astro-date></time>
           <div class="moon-view-toggle" role="group" aria-label="{{ t("Lunar Calendar view mode") }}" title="{{ t("Local sky view or reference Moon diagram") }}">
             <button type="button" class="moon-view-btn active" id="moonViewLocal" data-moon-view="local" aria-pressed="true">{{ t("Local") }}</button>
             <button type="button" class="moon-view-btn" id="moonViewReference" data-moon-view="reference" aria-pressed="false">{{ t("Ref") }}</button>
           </div>
         </div>
-        <p class="lunar-cycle-status" id="lunarCycleStatus">{{ t("Observer-local phase timeline") }}</p>
         <div class="lunar-cycle-arc" aria-hidden="true"></div>
         <div class="lunar-cycle-side lunar-cycle-left" id="previousMoonPhases" aria-label="{{ t("Previous four Moon phases") }}"></div>
         <div class="lunar-cycle-current">
@@ -69,7 +69,7 @@
         </div>
         <div class="lunar-cycle-side lunar-cycle-right" id="upcomingMoonPhases" aria-label="{{ t("Upcoming four Moon phases") }}"></div>
         <div class="lunar-cycle-footer">
-          <div class="lunar-event-timeline" role="img" aria-label="{{ t("Sun and Moon events from sunrise to the next sunrise") }}">
+          <div class="lunar-event-timeline" role="group" aria-label="{{ t("Sun") }} / {{ t("Moon") }}">
             <div class="lunar-event-row lunar-event-row-moon">
               <span class="lunar-event-row-title">{{ t("Moon") }}</span>
               <div class="lunar-event-track">
@@ -80,10 +80,12 @@
             <div class="lunar-event-row lunar-event-row-sun">
               <span class="lunar-event-row-title">{{ t("Sun") }}</span>
               <div class="lunar-event-track">
-                <span class="lunar-event-marker is-start" id="lunarSunriseMarker" style="--timeline-left:0%"><span>{{ t("Sunrise") }}</span><strong id="moonCycleSunriseStat">--</strong></span>
+                <span class="lunar-event-marker" id="lunarSunriseMarker"><span>{{ t("Sunrise") }}</span><strong id="moonCycleSunriseStat">--</strong></span>
                 <span class="lunar-event-marker" id="lunarSunsetMarker"><span>{{ t("Sunset") }}</span><strong id="moonCycleSunsetStat">--</strong></span>
-                <span class="lunar-event-marker is-end" id="lunarNextSunriseMarker" style="--timeline-left:100%"><span>{{ t("Next sunrise") }}</span><strong id="moonCycleNextSunriseStat">--</strong></span>
               </div>
+            </div>
+            <div class="lunar-event-row">
+              <div class="lunar-event-bounds"><span data-day-midnight></span><span data-day-midnight></span></div>
             </div>
           </div>
           <small id="lunarCycleUpdated">{{ t("Updated --") }}</small>
@@ -92,7 +94,7 @@
 
       <section class="panel astro-panel sun-panel moon-phase-panel compact-position-panel" id="moonPhasePanel" role="button" tabindex="0" aria-label="{{ t("Open 29 day Sun/Moon position graphic") }}" title="{{ t("29 day Sun/Moon position") }}">
         <div class="astro-head">
-          <h2>{{ t("Sun/Moon Positions") }}</h2>
+          <h2>{{ t("Sun/Moon Positions") }}<time data-astro-date></time></h2>
         </div>
         <div class="position-chart compact-position-chart">
           <div class="position-axis sun-position-axis" aria-label="{{ t("Sun Position event times") }}">
@@ -126,7 +128,7 @@
 
       <section class="panel astro-panel cosmic-panel moon-attributes-panel" aria-labelledby="cosmicAttributesTitle">
         <div class="astro-head cosmic-head">
-          <h2 id="cosmicAttributesTitle">{{ t("Moon Attributes") }}</h2>
+          <h2 id="cosmicAttributesTitle">{{ t("Moon Attributes") }}<time data-astro-date></time></h2>
         </div>
         <div id="cosmicAttributes" class="cosmic-scroll" aria-live="polite">
           <div class="cosmic-empty">{{ t("Moon attributes loading…") }}</div>
@@ -139,7 +141,7 @@
 
       <section class="panel astro-panel cosmic-panel planetary-panel" aria-labelledby="planetaryAspectsTitle">
         <div class="astro-head cosmic-head">
-          <h2 id="planetaryAspectsTitle">{{ t("Planetary Aspects") }}</h2>
+          <h2 id="planetaryAspectsTitle">{{ t("Planetary Aspects") }}<time data-astro-date></time></h2>
         </div>
         <div id="planetaryAttributes" class="cosmic-scroll" aria-live="polite">
           <div class="cosmic-empty">{{ t("Planetary information loading…") }}</div>

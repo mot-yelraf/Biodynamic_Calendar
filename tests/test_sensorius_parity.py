@@ -323,12 +323,12 @@ def test_template_includes_sun_moon_position_overlay():
     assert "Moon Now" in template
     assert "<h2>Lunar Calendar</h2>" in template
     assert 'aria-label="Lunar Calendar view mode"' in template
-    assert "Observer-local phase timeline" in template
-    assert 'aria-label="Sun and Moon events from sunrise to the next sunrise"' in template
+    assert 'id="lunarCalendarDate" data-astro-date' in template
+    assert 'aria-label="Sun / Moon"' in template
     assert template.index('class="lunar-event-row lunar-event-row-moon"') < template.index(
         'class="lunar-event-row lunar-event-row-sun"'
     )
-    assert 'id="lunarNextSunriseMarker"' in template
+    assert template.count("data-day-midnight") == 2
     assert 'id="previousMoonPhases" aria-label="Previous four Moon phases"' in template
     assert 'id="upcomingMoonPhases" aria-label="Upcoming four Moon phases"' in template
     assert "class=\"position-chart compact-position-chart\"" in template
@@ -336,8 +336,7 @@ def test_template_includes_sun_moon_position_overlay():
     assert "id=\"moonAxisRiseStat\"" in template
     assert "id=\"moonAxisSetStat\"" in template
     assert "function updateSunMoonPositionTimes(astro)" in javascript
-    assert "function positionLunarTimelineMarker(markerId, eventAt, startAt, endAt)" in javascript
-    assert 'positionLunarTimelineMarker("lunarMoonriseMarker", astro?.timeline_moonrise_at' in javascript
+    assert 'positionLunarTimelineMarker("lunarMoonriseMarker", "moonRiseStat", astro?.moon_rise_today)' in javascript
     assert "function renderMoonPhaseDisk(canvas, moon)" in javascript
     assert 'moonSurfaceImage.src = "/static/moon-surface.png?v=2";' in javascript
     assert "function pairedMoonPhaseCycle(phases)" in javascript
@@ -383,9 +382,9 @@ def test_template_includes_sun_moon_position_overlay():
     assert ".legend-fruit { color: #4c3a7f; }" in stylesheet
     assert "grid-template-columns: var(--top-left-col) var(--top-middle-col) var(--top-right-col);" in stylesheet
     assert "--top-middle-col: 214px;" in stylesheet
-    assert 'id="cosmicAttributesTitle">Moon Attributes</h2>' in template
+    assert 'id="cosmicAttributesTitle">Moon Attributes<time data-astro-date>' in template
     assert 'id="cosmicAttributes" class="cosmic-scroll"' in template
-    assert 'id="planetaryAspectsTitle">Planetary Aspects</h2>' in template
+    assert 'id="planetaryAspectsTitle">Planetary Aspects<time data-astro-date>' in template
     assert 'id="planetaryAttributes" class="cosmic-scroll"' in template
     assert "function renderCosmicAttributes(cosmic)" in javascript
     assert "cosmic.planet_zodiac" in javascript
