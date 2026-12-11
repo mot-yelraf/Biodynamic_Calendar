@@ -295,6 +295,7 @@ test('loads the local app shell and opens Settings without browser errors', asyn
 
   const response = await page.goto('/');
   expect(response?.ok()).toBeTruthy();
+  await expect(page).toHaveTitle('Ponoma');
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
   const manifestResponse = await page.request.get(manifestHref);
   expect(manifestResponse.ok()).toBeTruthy();

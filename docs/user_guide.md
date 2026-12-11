@@ -27,7 +27,7 @@ The usual installed launchers are:
 - macOS or Linux: `~/Ponoma/run_bd_calendar_gui.sh`
 - Windows: `C:\Users\<name>\Ponoma\run_bd_calendar_gui.cmd`
 
-The header shows **Ponoma**, the local date and time, then a row with a settings gear, megaphone, scenery image, and printer, in that order. Open **Settings** to see the application version beside the Ponoma name and the active coordinates under **Location**. The displayed time and all calendar boundaries use the configured timezone, which may differ from the timezone of the device viewing the page.
+The browser tab is titled **Ponoma**. The header shows **Ponoma**, the local date and time, then a row with a settings gear, megaphone, scenery image, and printer, in that order. Open **Settings** to see the application version beside the Ponoma name and the active coordinates under **Location**. The displayed time and all calendar boundaries use the configured timezone, which may differ from the timezone of the device viewing the page.
 
 ## Quickstart
 

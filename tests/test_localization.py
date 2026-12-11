@@ -96,7 +96,7 @@ def test_catalog_is_served_for_dashboard_and_print_report(catalog, tmp_path):
         assert f'<html lang="{catalog}" dir="{expected.direction}">' in response.text
         assert heading in response.text
         if path == "/":
-            assert "<title>Ponoma" in response.text
+            assert "<title>Ponoma</title>" in response.text
             assert ">Ponoma</span></h1>" in response.text
             myth_hint = "Pomona was the Roman goddess of fruit trees, orchards, and gardens."
             assert expected.translate(myth_hint) != myth_hint
