@@ -39,13 +39,58 @@ function successfulMonth(monthKey = '2026-09') {
     astro: {
       ok: true,
       sunrise: '06:00', sun_noon: '12:00', sunset: '18:00',
-      moonrise: '14:00', moonset: '23:00',
+      moon_rise_today: '03:00', moon_set_today: '14:00',
       sun_points: [{ m: 0, e: -30 }, { m: 360, e: 0 }, { m: 720, e: 50 }, { m: 1080, e: 0 }, { m: 1440, e: -30 }],
       moon_points: [{ m: 0, e: 20 }, { m: 360, e: -20 }, { m: 720, e: -10 }, { m: 1080, e: 35 }, { m: 1440, e: 10 }],
     },
     location: { ok: true, latitude: 39.7392, longitude: -104.9903, timezone_name: 'America/Denver' },
   };
 }
+
+test('shows observer-local dates and midnight-to-midnight time ranges', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-09-16T04:08:00Z') });
+  const payload = successfulMonth();
+  payload.astro.date = '2026-09-15';
+  payload.astro.moon_set_today = '';
+  payload.astro.moon_set = '05:00';
+  payload.astro.timeline_moonrise = '04:00';
+  payload.astro.timeline_moonset = '05:00';
+  await page.route('**/api/calendar', (route) => route.fulfill({ json: payload }));
+  await page.route('**/api/calendar-range?**', (route) => route.fulfill({ json: { ok: true, months: [] } }));
+  await page.route('**/api/daily-summary?**', (route) => route.fulfill({ json: { ok: true } }));
+  await page.goto('/');
+  await expect(page.locator('#headerDate')).toHaveText('Tuesday, September 15, 2026 * 10:08PM');
+  await expect(page.locator('#summaryLine')).toContainText('12:00AM to 12:00AM');
+  await expect(page.locator('#selectedFacts .segment-list')).toContainText('12:00AM to 12:00AM');
+  for (const title of ['Sun/Moon Positions', 'Moon Attributes', 'Planetary Aspects']) {
+    await expect(page.getByRole('heading', { name: `${title} - September 15`, exact: true })).toBeVisible();
+  }
+  const date = page.locator('#lunarCalendarDate');
+  await expect(date).toHaveText('September 15');
+  await expect(date).toHaveAttribute('datetime', '2026-09-15');
+  await expect(page.locator('.lunar-event-bounds span')).toHaveText(['12:00AM', '12:00AM']);
+  await expect(page.locator('#moonRiseStat')).toHaveText('3:00AM');
+  await expect(page.locator('#lunarMoonriseMarker')).toHaveCSS('--timeline-left', '12.50%');
+  await expect(page.locator('#lunarMoonsetMarker')).toBeHidden();
+  await expect(page.locator('#moonAxisSetStat')).toHaveText('--');
+  const title = page.getByRole('heading', { name: 'Lunar Calendar', exact: true });
+  const selector = page.getByRole('group', { name: 'Lunar Calendar view mode' });
+  for (const width of [1280, 981, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [headBox, dateBox, titleBox, selectorBox] = await Promise.all(
+      [page.locator('.lunar-cycle-head'), date, title, selector].map((element) => element.boundingBox()),
+    );
+    expect(Math.abs((dateBox.x + dateBox.width / 2) - (headBox.x + headBox.width / 2))).toBeLessThan(1);
+    expect(selectorBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    expect(Math.abs(selectorBox.x + selectorBox.width - (headBox.x + headBox.width))).toBeLessThan(1);
+    if (width > 700) {
+      expect(dateBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+      expect(selectorBox.x).toBeGreaterThanOrEqual(dateBox.x + dateBox.width);
+    }
+  }
+  await selector.getByRole('button', { name: 'Ref' }).click();
+  await expect(selector.getByRole('button', { name: 'Ref' })).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('fills Settings after startup location detection and preserves manual edits', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-09-15T16:00:00Z') });
@@ -209,6 +254,8 @@ for (const scenario of [
     }
     await expect(page.locator('#calendar .selected')).toHaveAttribute('data-date', scenario.after);
     await expect(page.locator('#calendar .today')).toHaveAttribute('data-date', scenario.after);
+    await expect(page.locator('#lunarCalendarDate')).toHaveAttribute('datetime', scenario.after);
+    if (!scenario.resume) await expect(page.locator('#headerDate')).toContainText('* 12:00AM');
     await expect(page.locator('#dailySummary')).toContainText(scenario.after);
     await expect(page.locator('#selectedSunrise')).toHaveText('7:25 AM');
     await expect(page.locator('#noteInput')).toHaveAttribute('data-date', scenario.after);
@@ -307,14 +354,16 @@ test('loads the local app shell and opens Settings without browser errors', asyn
   await expect(header.locator('.settings-trigger')).toHaveAttribute('title', 'Open Settings');
   await expect(header.locator('.scenery-trigger')).toHaveAttribute('title', 'View seasonal scenery');
   await expect(header.locator('#printBtn')).toHaveAttribute('title', 'Open monthly report for printing');
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     const dateBox = await header.locator('#headerDate').boundingBox();
     const actionBoxes = await Promise.all(
       ['.settings-trigger', '#playAnnouncements', '.scenery-trigger', '#printBtn'].map((selector) => header.locator(selector).boundingBox()),
     );
     for (const [index, box] of actionBoxes.entries()) {
-      if (index) expect(box.x).toBeGreaterThan(actionBoxes[index - 1].x);
+      if (index) expect(box.x).toBeGreaterThan(actionBoxes[index - 1].x + actionBoxes[index - 1].width);
+      expect(box.width).toBe(46);
+      expect(box.height).toBe(34);
       expect(box.y).toBeGreaterThanOrEqual(dateBox.y + dateBox.height);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
@@ -333,8 +382,8 @@ test('loads the local app shell and opens Settings without browser errors', asyn
   await page.setViewportSize({ width: 1280, height: 844 });
   await expect(page.getByRole('heading', { name: 'Lunar Calendar' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Lunar Calendar view mode' })).toBeVisible();
-  await expect(page.getByText('Observer-local phase timeline')).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Sun and Moon events from sunrise to the next sunrise' })).toBeVisible();
+  await expect(page.locator('#lunarCalendarDate')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Sun / Moon' })).toBeVisible();
 
   for (const width of [981, 1280, 1440, 320, 390, 700, 980]) {
     await page.setViewportSize({ width, height: 900 });
@@ -390,18 +439,21 @@ test('loads the local app shell and opens Settings without browser errors', asyn
     await page.evaluate((theme) => {
       document.body.className = `theme-${theme}`;
     }, theme);
-    for (const selector of ['#printBtn', '.settings-trigger', '.scenery-trigger']) {
-      await expect(header.locator(selector)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    }
-    const paletteColor = await page.locator('body').evaluate((body) => {
+    const [buttonColor, panelColor] = await page.locator('body').evaluate((body) => {
       const probe = document.createElement('span');
-      probe.style.backgroundColor = 'var(--theme-panel-soft)';
       body.append(probe);
-      const color = getComputedStyle(probe).backgroundColor;
+      const colors = ['--theme-button', '--theme-panel-soft'].map((property) => {
+        probe.style.backgroundColor = `var(${property})`;
+        return getComputedStyle(probe).backgroundColor;
+      });
       probe.remove();
-      return color;
+      return colors;
     });
-    await expect(dialog.locator('.settings-modal-header')).toHaveCSS('background-color', paletteColor);
+    for (const control of await actions.all()) {
+      await expect(control).toHaveCSS('background-color', buttonColor);
+      await expect(control).toHaveCSS('border-radius', '999px');
+    }
+    await expect(dialog.locator('.settings-modal-header')).toHaveCSS('background-color', panelColor);
   }
   await page.getByRole('tab', { name: 'Appearance', exact: true }).click();
   const appearancePane = dialog.locator('[data-pane="appearance"]');
@@ -428,9 +480,9 @@ test('loads the local app shell and opens Settings without browser errors', asyn
   for (const selector of ['#printBtn', '.settings-trigger', '.scenery-trigger']) {
     const control = header.locator(selector);
     await control.hover();
-    await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(control).toHaveCSS('background-color', 'rgb(248, 252, 255)');
     await page.mouse.down();
-    await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(control).toHaveCSS('background-color', 'rgb(248, 252, 255)');
     await page.mouse.move(0, 0);
     await page.mouse.up();
   }

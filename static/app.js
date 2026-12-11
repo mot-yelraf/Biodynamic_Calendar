@@ -1,4 +1,4 @@
-import { t, dateTime, dateLabel, number, clock as formatTime, monthLabel as formatMonth, weekdayLabels } from "./localization.js";
+import { t, dateTime, dashboardDateTime, dateLabel, number, clock as formatTime, monthLabel as formatMonth, weekdayLabels } from "./localization.js";
 
 const bootstrapElement = document.getElementById("bd-calendar-bootstrap");
 const initialPlantings = JSON.parse(bootstrapElement?.textContent || "[]");
@@ -146,37 +146,27 @@ function formatIsoDate(value) {
   return dateLabel(value, { month: "short", day: "numeric" });
 }
 
-function positionLunarTimelineMarker(markerId, eventAt, startAt, endAt) {
+function positionLunarTimelineMarker(markerId, statId, eventTime) {
   const marker = document.getElementById(markerId);
-  if (!marker) return;
-  const eventMs = Date.parse(String(eventAt || ""));
-  const startMs = Date.parse(String(startAt || ""));
-  const endMs = Date.parse(String(endAt || ""));
-  const available = Number.isFinite(eventMs)
-    && Number.isFinite(startMs)
-    && Number.isFinite(endMs)
-    && endMs > startMs
-    && eventMs >= startMs
-    && eventMs <= endMs;
-  marker.classList.toggle("is-unavailable", !available);
-  if (!available) return;
-  const percent = Math.max(0, Math.min(100, ((eventMs - startMs) / (endMs - startMs)) * 100));
+  const minute = toMinutes(eventTime);
+  document.getElementById(statId).textContent = formatTime(eventTime, { compact: true });
+  marker.classList.toggle("is-unavailable", minute === null);
+  if (minute === null) return;
+  const percent = (minute / 1440) * 100;
   marker.style.setProperty("--timeline-left", `${percent.toFixed(2)}%`);
+  marker.classList.toggle("is-start", percent < 12);
+  marker.classList.toggle("is-end", percent > 88);
+}
+
+for (const bound of document.querySelectorAll("[data-day-midnight]")) {
+  bound.textContent = formatTime("00:00", { compact: true });
 }
 
 function updateLunarTimeline(astro) {
-  document.getElementById("moonCycleSunriseStat").textContent = formatTime(astro?.sunrise);
-  document.getElementById("moonCycleSunsetStat").textContent = formatTime(astro?.sunset);
-  document.getElementById("moonCycleNextSunriseStat").textContent = formatTime(astro?.next_sunrise);
-  document.getElementById("moonRiseStat").textContent = formatTime(astro?.timeline_moonrise);
-  document.getElementById("moonSetStat").textContent = formatTime(astro?.timeline_moonset);
-
-  const hasWindow = Boolean(astro?.timeline_start_at && astro?.timeline_end_at);
-  document.getElementById("lunarSunriseMarker").classList.toggle("is-unavailable", !hasWindow);
-  document.getElementById("lunarNextSunriseMarker").classList.toggle("is-unavailable", !hasWindow);
-  positionLunarTimelineMarker("lunarSunsetMarker", astro?.timeline_sunset_at, astro?.timeline_start_at, astro?.timeline_end_at);
-  positionLunarTimelineMarker("lunarMoonriseMarker", astro?.timeline_moonrise_at, astro?.timeline_start_at, astro?.timeline_end_at);
-  positionLunarTimelineMarker("lunarMoonsetMarker", astro?.timeline_moonset_at, astro?.timeline_start_at, astro?.timeline_end_at);
+  positionLunarTimelineMarker("lunarSunriseMarker", "moonCycleSunriseStat", astro?.sunrise);
+  positionLunarTimelineMarker("lunarSunsetMarker", "moonCycleSunsetStat", astro?.sunset);
+  positionLunarTimelineMarker("lunarMoonriseMarker", "moonRiseStat", astro?.moon_rise_today);
+  positionLunarTimelineMarker("lunarMoonsetMarker", "moonSetStat", astro?.moon_set_today);
 
   const updated = new Date(String(astro?.timestamp || ""));
   document.getElementById("lunarCycleUpdated").textContent = Number.isFinite(updated.getTime())
@@ -213,13 +203,11 @@ function setPositionEvent(markerId, statId, value, fallbackMinute) {
 }
 
 function updateSunMoonPositionTimes(astro) {
-  const moonRiseForAxis = astro?.moon_rise_today || astro?.moon_rise || "";
-  const moonSetForAxis = astro?.moon_set_today || astro?.moon_set || "";
   setPositionEvent("sunPositionRiseMarker", "sunriseStat", astro?.sunrise || "", 360);
   setPositionEvent("sunPositionNoonMarker", "sunNoonStat", astro?.sun_noon || "", 720);
   setPositionEvent("sunPositionSetMarker", "sunsetStat", astro?.sunset || "", 1080);
-  setPositionEvent("moonPositionRiseMarker", "moonAxisRiseStat", moonRiseForAxis, 360);
-  setPositionEvent("moonPositionSetMarker", "moonAxisSetStat", moonSetForAxis, 1080);
+  setPositionEvent("moonPositionRiseMarker", "moonAxisRiseStat", astro?.moon_rise_today, 360);
+  setPositionEvent("moonPositionSetMarker", "moonAxisSetStat", astro?.moon_set_today, 1080);
 }
 
 function esc(value) {
@@ -1230,7 +1218,7 @@ function renderSelectedFacts(day) {
   }
   const events = Array.isArray(day.lunar_events) ? day.lunar_events : [];
   const eventText = events.length
-    ? events.map((ev) => `${t(ev.label || ev.type || "Event")} ${formatTime(ev.start)}–${formatTime(ev.end)}`).join(" | ")
+    ? events.map((ev) => `${t(ev.label || ev.type || "Event")} ${formatTimeRange(ev.start, ev.end)}`).join(" | ")
     : t("None");
   const flags = [
     day.lunar_node ? "Lunar node" : "",
@@ -1240,7 +1228,7 @@ function renderSelectedFacts(day) {
   const segments = (Array.isArray(day.segments) ? day.segments : []).map((seg) => {
     const label = seg.off_label || seg.sign || "--";
     const part = seg.plant_part && seg.plant_part !== "Rest" ? ` / ${t(seg.plant_part)}` : "";
-    return `<li><span>${esc(t("{start} to {end}", { start: formatTime(seg.start), end: formatTime(seg.end) }))}</span><strong>${esc(t(label))}${esc(part)}</strong></li>`;
+    return `<li><span>${esc(formatTimeRange(seg.start, seg.end))}</span><strong>${esc(t(label))}${esc(part)}</strong></li>`;
   }).join("");
   factsEl.innerHTML = `
     <div><span>${esc(t("Zodiac Moon"))}</span><strong>${esc(t(day.dominant_sign || "--"))}</strong></div>
@@ -1418,6 +1406,13 @@ function calendarInfluence(sign, element, part) {
   });
 }
 
+function formatTimeRange(start, end) {
+  return t("{start} to {end}", {
+    start: formatTime(start, { compact: true }),
+    end: formatTime(end, { compact: true }),
+  });
+}
+
 function render(options = {}) {
   const payload = state.payload || {};
   const calendarEl = document.getElementById("calendar");
@@ -1426,11 +1421,13 @@ function render(options = {}) {
   const weekdays = weekdayLabels();
   const days = Array.isArray(payload.calendar) ? payload.calendar : [];
   monthLabel.textContent = formatMonth(state.month, payload.month_label);
-  const headerDate = document.getElementById("headerDate");
-  if (headerDate) {
-    const dateOptions = { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" };
-    dateOptions.timeZone = calendarTimezone();
-    headerDate.textContent = dateTime(new Date(), dateOptions);
+  const now = new Date();
+  document.getElementById("headerDate").textContent = dashboardDateTime(now, calendarTimezone());
+  const astroDate = payload.astro?.date || dateKeyInTimezone(now, calendarTimezone());
+  const tileDate = dateLabel(astroDate, { month: "long", day: "numeric" });
+  for (const date of document.querySelectorAll("[data-astro-date]")) {
+    date.dateTime = astroDate;
+    date.textContent = date.id === "lunarCalendarDate" ? tileDate : ` - ${tileDate}`;
   }
   renderAstro(payload.astro || null);
   if (!payload.ok) {
@@ -1440,9 +1437,7 @@ function render(options = {}) {
     return;
   }
   const cur = payload.current || {};
-  summaryLine.textContent = cur.sign ? `${calendarInfluence(cur.sign, cur.element, cur.plant_part)} | ${t("{start} to {end}", {
-    start: formatTime(cur.window_start_hm), end: formatTime(cur.window_end_hm),
-  })}` : t("Unavailable");
+  summaryLine.textContent = cur.sign ? `${calendarInfluence(cur.sign, cur.element, cur.plant_part)} | ${formatTimeRange(cur.window_start_hm, cur.window_end_hm)}` : t("Unavailable");
   let html = weekdays.map((label) => `<div class="weekday">${esc(label)}</div>`).join("");
   html += days.map((day) => {
     const classes = ["bio-day"];
@@ -1491,7 +1486,7 @@ function fallbackHintForDay(day) {
   const segments = Array.isArray(day?.segments) ? day.segments : [];
   const segmentText = segments.map((seg) => {
     const part = seg.plant_part && seg.plant_part !== "Rest" ? ` / ${t(seg.plant_part)}` : "";
-    return `${t("{start} to {end}", { start: formatTime(seg.start), end: formatTime(seg.end) })}: ${t(seg.off_label || seg.sign || "--")}${part}`;
+    return `${formatTimeRange(seg.start, seg.end)}: ${t(seg.off_label || seg.sign || "--")}${part}`;
   }).join("\n");
   const flags = [
     day?.lunar_node ? "Lunar node" : "",

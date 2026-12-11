@@ -8,7 +8,7 @@ Ponoma is a local-first planning dashboard that combines a Maria Thun-style biod
 
 This guide is for day-to-day users. You do not need to understand Python, FastAPI, Skyfield, or Astral to use the dashboard.
 
-The dashboard overview shows December 9, 2026, using the example location (32.790, -108.275) and automatic seasonal appearance. The refreshed Settings screenshots use the same location and version. Other screenshots from September 2026 show earlier layouts. Your dates, coordinates, astronomical events, season, plantings, and guidance will differ.
+The dashboard overview shows December 11, 2026, using the example location (32.790, -108.275) and automatic seasonal appearance. The Settings screenshots use the same location. Other screenshots from September 2026 show earlier layouts. Your dates, coordinates, astronomical events, season, plantings, and guidance will differ.
 
 > Biodynamic indications are planning aids, not guarantees. Plant health, weather, soil conditions, irrigation, disease pressure, and local growing advice should take priority.
 
@@ -45,7 +45,9 @@ The desktop dashboard has an astronomy area across the top, the month calendar b
 
 ### Header Controls
 
-Hover over an icon to see what it does.
+The header shows the current date and time at the configured location, for example `Friday, December 11, 2026 * 09:05AM`.
+
+Each header icon sits in a separate oval colored by the active theme. Hover over an icon to see what it does.
 
 - <img src="screenshots/user-guide/icons/settings.svg" alt="" width="18" height="18"> The **settings gear** opens the first Settings section in alphabetical order. In English, the order is Appearance, Data, Language & Voice, and Location.
 - <img src="screenshots/user-guide/icons/megaphone.svg" alt="" width="18" height="18"> The **megaphone** plays all enabled announcements through the calendar host.
@@ -56,7 +58,7 @@ Hover over an icon to see what it does.
 
 The wide **Lunar Calendar** panel shows the current phase in the center, the four previous phase milestones to its left, and the four upcoming phase milestones to its right. Each milestone includes its observer-local date, and full moons use their traditional monthly name. The center summary includes illuminated percentage, lunar day, observer-local orientation, and Moon altitude.
 
-The two timelines along the bottom cover one observer-local solar day, from sunrise through sunset to the next sunrise. Moonrise and Moonset are placed proportionally on the same interval, including an event after midnight when it occurs before the next sunrise.
+The date is centered at the top, with the **Local** and **Ref** controls on the right. The two timelines along the bottom cover that local date from 12:00AM to 12:00AM. Each event is placed at its local time on the shared scale.
 
 - **Local** draws the Moon as oriented for the configured observer, including bright-limb direction and surface rotation. An altitude below zero means the Moon is below that observer's horizon.
 - **Ref** changes the disks to a conventional phase-diagram orientation. It does not change any calendar calculation.
@@ -67,11 +69,13 @@ Select the lunar-cycle panel to open the 29-day Sun/Moon graphic.
 
 ### Sun/Moon Positions
 
-The **Sun/Moon Positions** panel plots approximate altitude through a 24-hour local day. Yellow represents the Sun and blue represents the Moon. Labels mark sunrise, solar noon, sunset, Moonrise, and Moonset when those events occur on the selected local date.
+The **Sun/Moon Positions** panel plots approximate altitude from midnight to midnight on the local date shown in its title. Yellow represents the Sun and blue represents the Moon. Labels mark sunrise, solar noon, sunset, Moonrise, and Moonset when those events occur that day.
 
 The curve is a day overview, not a compass bearing. Select the panel to open the same 29-day position and phase view available from the Moon panel.
 
 ### Moon Attributes
+
+The Moon Attributes and Planetary Aspects titles include the local date of the readings.
 
 The **Moon Attributes** panel provides additional planning context:
 
